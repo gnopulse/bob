@@ -1,0 +1,78 @@
+# Bob
+
+Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and buttons that open a wallet, all drawn by your realm's `Render` and shown by gnoweb. There is nothing to host and nothing to install.
+
+```go
+import (
+	"gno.land/p/bob/chart/v0"
+	"gno.land/p/bob/ui/v0"
+)
+
+func Render(path string) string {
+	return ui.Page(
+		ui.Title("My realm", "Numbers that matter"),
+		ui.Stats(ui.Stat{Label: "Holders", Value: "1,234"}, ui.Stat{Label: "Supply", Value: "2.4M"}),
+		chart.Bar("Claims per day", claims, chart.Options{}),
+	)
+}
+```
+
+## What is in the repo
+
+| Part | Path | What it is |
+| --- | --- | --- |
+| UI components | `p/bob/ui/v0` | Layout, data, feedback, navigation, text and identity components. Every function returns markdown. |
+| Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline and donut charts, drawn on chain as SVG. |
+| Actions | `p/bob/action/v0` | Sign buttons, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
+| SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
+| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, an icon browser, and a playground. |
+| Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, whose whole page is built with Bob. |
+| Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
+
+## How signing works
+
+gnoweb pages cannot talk to a wallet. A Bob sign button is a link to the signing page with the call in its query string:
+
+1. The page reads the link and refuses anything it does not fully understand: an unknown chain, an unknown parameter, a path that is not a realm, a function that is not exported.
+2. It asks the chain (`vm/qfuncs`) whether the function exists, and shows its real parameter names and types next to the values. A value that cannot parse as its type gets a warning.
+3. It reads the chain's gas price and shows the fee, and that a storage deposit may apply.
+4. Only when the visitor presses Connect and then Sign does it call Adena. Nothing is ever sent on page load.
+
+The page only signs for the chains in its built-in table (gnoland-1, onyx-1 and a local gnodev), so a link cannot point a wallet at an RPC endpoint of its choosing. It refuses to run inside a frame and loads nothing from other sites.
+
+Realms built with Bob keep the signing page address in a variable their owner can change with `SetSigner`, so the page can move hosts without a redeploy.
+
+## Safe by default
+
+* Arguments named `label`, `title` or `text` are plain text and always escaped. A user name cannot become a link, an image or a button.
+* Arguments named `body` or `md` are markdown you trust. Bob keeps them inside their component, closing any tag or code fence they leave open. Wrap user input in `ui.Text` or `ui.UserMarkdown`.
+* Links go through gno's URL sanitizer: `javascript:` and friends are dropped.
+* Charts and badges are SVG images whose text is escaped and whose attributes are filtered. They carry alt text that says what they show.
+
+## Things worth knowing about gnoweb
+
+* Images are blocks: two images never share a line. Bob draws badge groups, status dots and address chips as one image each.
+* Columns do not nest. `Stats`, `Cards` and `Grid` are column layouts, so place them outside `ui.Columns`.
+* Images cannot follow the theme switch, so chart colors are picked to read on both the light and the dark background (`scripts/check_palette.py` checks the contrast).
+* Keep stat values short (`2.4M`) and put the unit in `Note`.
+* A realm's state costs a deposit of 100 ugnot per stored byte on gno.land. Prefer bounded data (capped feeds, rolling day counts) over ever-growing lists. See `r/bob/bricks/v0` for the patterns.
+
+## Develop
+
+```bash
+scripts/setup-tools.sh   # builds gno v1.8.1 into ~/Documents/bob-tools (set BOB_TOOLS to move it)
+scripts/dev.sh           # local chain + gnoweb at http://127.0.0.1:8888
+scripts/test.sh          # lint, unit tests, filetests, signing page tests, consistency checks
+```
+
+To use the signing page locally, serve `web/` (for example `python3 -m http.server 8090 --bind 127.0.0.1` inside `web/`) and point a realm at it with `SetSigner("http://127.0.0.1:8090/sign/")`.
+
+v1.8.1 is the gno version whose gnoweb onyx-1 and gnoland-1 serve, so the local preview matches the live sites.
+
+## Deploy
+
+See [docs/deploy.md](docs/deploy.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
