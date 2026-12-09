@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://rpc.gno.land https://rpc.onyx.testnets.gno.land http://127.0.0.1:26657; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Sign a gno.land call · Bob</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="sign.css">
+</head>
+<body>
+<main id="app" hidden>
+  <header class="top">
+    <a class="brand" href="https://github.com/gnopulse/bob" rel="noopener noreferrer"><img src="favicon.svg" alt="" width="22" height="22"> Bob signer</a>
+    <span id="net" class="net"></span>
+  </header>
+
+  <section id="error" class="card error" hidden>
+    <h1>This link cannot be signed</h1>
+    <p id="error-text"></p>
+    <p class="muted">Nothing was sent to your wallet. Go back to the page you came from.</p>
+  </section>
+
+  <section id="call" class="card" hidden>
+    <p class="eyebrow">You are about to call</p>
+    <h1><code id="func"></code></h1>
+    <p class="realm">on <a id="realm" rel="noopener noreferrer"></a> · <a id="source" rel="noopener noreferrer">read the code</a></p>
+
+    <div id="mainnet" class="banner warn" hidden>This is <strong>gno.land mainnet</strong>. The call spends real GNOT and cannot be undone.</div>
+
+    <h2>Arguments</h2>
+    <p id="noargs" class="muted" hidden>This function takes no arguments.</p>
+    <table id="args" hidden><thead><tr><th>Parameter</th><th>Type</th><th>Value</th></tr></thead><tbody></tbody></table>
+
+    <dl class="summary">
+      <dt>Sends</dt><dd id="send"></dd>
+      <dt>Network fee</dt><dd><span id="fee">…</span> <button id="edit-gas" class="link" type="button">change gas</button></dd>
+    </dl>
+    <div id="gas-row" class="gas" hidden>
+      <label for="gas">Gas wanted</label>
+      <input id="gas" type="number" min="1" max="1000000000" step="1">
+      <span class="muted">Unused gas is not refunded. The function page on gnoweb can estimate it.</span>
+    </div>
+
+    <div id="check" class="banner"><span class="spin"></span> Checking the function on chain…</div>
+
+    <div class="actions">
+      <button id="connect" class="primary" type="button" disabled>Connect Adena</button>
+      <button id="sign" class="primary" type="button" hidden disabled>Sign and send</button>
+    </div>
+    <p id="account" class="muted" hidden></p>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="done" class="card ok" hidden>
+    <h1>Sent</h1>
+    <p>The transaction is in block <strong id="height"></strong>.</p>
+    <p class="mono" id="hash"></p>
+    <div class="actions">
+      <a id="back" class="button primary" rel="noopener noreferrer">Back to the realm</a>
+      <a id="explorer" class="button" rel="noopener noreferrer" hidden>View on gnoscan</a>
+    </div>
+  </section>
+
+  <footer class="foot muted">
+    This page has no server. It reads the call from the link, checks it against the chain and hands it to your wallet only when you press the button. <a href="https://github.com/gnopulse/bob/tree/main/web/sign" rel="noopener noreferrer">Source</a>
+  </footer>
+</main>
+<noscript><p class="card error">This page needs JavaScript to talk to your wallet.</p></noscript>
+<script src="core.js"></script>
+<script src="sign.js"></script>
+</body>
+</html>

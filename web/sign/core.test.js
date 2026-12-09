@@ -1,0 +1,89 @@
+// Run with: node --test web/sign
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const S = require("./core.js");
+
+const base = "chain=onyx-1&pkg=gno.land%2Fr%2Fbob%2Fbricks%2Fv0&func=Transfer&arg=g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5&name=to&arg=100&name=amount&gas=10000000";
+
+test("parses a link from p/bob/action", () => {
+  const { call, error } = S.parse("?" + base);
+  assert.equal(error, undefined);
+  assert.equal(call.chain, "onyx-1");
+  assert.equal(call.net.rpc, "https://rpc.onyx.testnets.gno.land");
+  assert.equal(call.pkg, "gno.land/r/bob/bricks/v0");
+  assert.deepEqual(call.args, [{ value: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", name: "to" }, { value: "100", name: "amount" }]);
+  assert.equal(call.gas, 10000000);
+  assert.equal(call.send, "");
+});
+
+test("refuses links it does not fully understand", () => {
+  const bad = {
+    "unknown chain": base.replace("onyx-1", "evil-1"),
+    "no chain": base.replace("chain=onyx-1&", ""),
+    "p package": base.replace("%2Fr%2F", "%2Fp%2F"),
+    "path traversal": base.replace("bricks", "..%2Fx"),
+    "unexported func": base.replace("Transfer", "transfer"),
+    "extra param": base + "&rpc=https%3A%2F%2Fevil.example",
+    "double func": base + "&func=Drain",
+    "names mismatch": base + "&arg=x",
+    "bad send": base + "&send=lots",
+    "gas range": base.replace("gas=10000000", "gas=2000000000"),
+    "gas text": base.replace("gas=10000000", "gas=1e9"),
+  };
+  for (const [what, q] of Object.entries(bad)) {
+    assert.ok(S.parse("?" + q).error, what);
+  }
+  assert.ok(S.parse("?" + base + "&arg=" + "x".repeat(1100) + "&name=z").error, "long arg");
+});
+
+test("keeps argument text exactly", () => {
+  const v = `a&b=c#d "x" <script>`;
+  const { call } = S.parse("?" + base.replace("arg=100", "arg=" + encodeURIComponent(v)));
+  assert.equal(call.args[1].value, v);
+});
+
+const funcs = [
+  { FuncName: "Transfer", Params: [
+    { Name: "cur", Type: "interface {.seal func(); Previous func() .uverse.realm}" },
+    { Name: "to", Type: ".uverse.address" },
+    { Name: "amount", Type: "int64" },
+  ] },
+  { FuncName: "Claim", Params: [{ Name: "cur", Type: "interface {Previous func() .uverse.realm}" }] },
+];
+
+test("matches the call against the chain's functions", () => {
+  const { call } = S.parse("?" + base);
+  const m = S.matchFunc(funcs, call);
+  assert.equal(m.error, undefined);
+  assert.deepEqual(m.fields.map((f) => [f.name, f.type, f.warning]), [["to", ".uverse.address", ""], ["amount", "int64", ""]]);
+  assert.match(S.matchFunc(funcs, { ...call, func: "Drain" }).error, /no exported function Drain/);
+  assert.match(S.matchFunc(funcs, { ...call, args: [call.args[0]] }).error, /takes 2 arguments, the link gives 1/);
+  assert.equal(S.matchFunc(funcs, { ...call, func: "Claim", args: [] }).fields.length, 0);
+  assert.ok(S.matchFunc(null, call).error);
+});
+
+test("warns about values that cannot parse as their type", () => {
+  assert.equal(S.checkType("int64", "-5"), "");
+  assert.ok(S.checkType("int64", "5.5"));
+  assert.ok(S.checkType("uint64", "-1"));
+  assert.ok(S.checkType("bool", "yes"));
+  assert.equal(S.checkType("bool", "true"), "");
+  assert.ok(S.checkType(".uverse.address", "g1short"));
+  assert.equal(S.checkType("string", "anything"), "");
+});
+
+test("fees follow the gas price with a 10% margin", () => {
+  const p = S.parseGasPrice({ gas: "1000", price: "1ugnot" });
+  assert.deepEqual(p, { gas: "1000", amount: "1" });
+  assert.equal(S.fee(10000000, p), 11000n);
+  assert.equal(S.fee(1, p), 2n);
+  assert.equal(S.parseGasPrice({ gas: "1000", price: "1uatom" }), null);
+  assert.equal(S.parseGasPrice(null), null);
+});
+
+test("formats coins", () => {
+  assert.equal(S.formatCoins(""), "nothing");
+  assert.equal(S.formatCoins("1500000ugnot"), "1.5 GNOT");
+  assert.equal(S.formatCoins("1234000000ugnot,5foo"), "1,234 GNOT + 5 foo");
+  assert.equal(S.ugnotIn("5ugnot,7foo,3ugnot"), 8n);
+});

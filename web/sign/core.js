@@ -1,0 +1,164 @@
+// Pure logic of the Bob signing page: reading the link, checking it, and
+// working out fees. No DOM and no network, so it runs under node --test.
+// The rules match p/bob/action/v0; a link that would be refused there is
+// refused here too.
+
+(function (root) {
+  "use strict";
+
+  // The only chains the page signs for. A link cannot add one, so it can
+  // never point the wallet at an RPC endpoint of its choosing. Keep in step
+  // with p/bob/action/v0/chains.gno (scripts/check_networks.py checks).
+  const NETWORKS = {
+    "gnoland-1": { name: "gno.land", web: "https://gno.land", rpc: "https://rpc.gno.land", mainnet: true },
+    "onyx-1": { name: "Onyx testnet", web: "https://onyx.testnets.gno.land", rpc: "https://rpc.onyx.testnets.gno.land", mainnet: false },
+    "dev": { name: "Local gnodev", web: "http://127.0.0.1:8888", rpc: "http://127.0.0.1:26657", mainnet: false },
+  };
+
+  const LIMITS = { args: 16, argLen: 1024, pkgLen: 256, funcLen: 64, gasMax: 1000000000, defaultGas: 10000000 };
+
+  function validPkg(p) {
+    if (typeof p !== "string" || p.length > LIMITS.pkgLen || !p.startsWith("gno.land/r/") || p.endsWith("/")) return false;
+    return p.slice("gno.land/".length).split("/").every((seg) => /^[a-z][a-z0-9_]*$/.test(seg));
+  }
+
+  function validFunc(f) {
+    return typeof f === "string" && f.length <= LIMITS.funcLen && /^[A-Z][A-Za-z0-9_]*$/.test(f);
+  }
+
+  function validName(n) {
+    return typeof n === "string" && n.length <= LIMITS.funcLen && /^[A-Za-z_][A-Za-z0-9_]*$/.test(n);
+  }
+
+  function validCoins(s) {
+    if (typeof s !== "string" || s.length > 256) return false;
+    return s.split(",").every((c) => /^[0-9]{1,30}[a-z/][a-z0-9/:._-]*$/.test(c));
+  }
+
+  // parse reads a signing link's query string into a call, or returns the
+  // reason it cannot be signed. Unknown parameters are an error: a link is
+  // either exactly what Bob produces or it is refused.
+  function parse(search) {
+    const q = new URLSearchParams(search);
+    const known = new Set(["chain", "pkg", "func", "arg", "name", "send", "gas"]);
+    for (const k of q.keys()) {
+      if (!known.has(k)) return { error: `Unknown parameter "${k}" in the link.` };
+    }
+    for (const k of ["chain", "pkg", "func", "send", "gas"]) {
+      if (q.getAll(k).length > 1) return { error: `The link sets "${k}" more than once.` };
+    }
+    const chain = q.get("chain") || "";
+    const net = NETWORKS[chain];
+    if (!net) return { error: chain ? `Unknown chain "${chain}". This page signs for ${Object.keys(NETWORKS).join(", ")} only.` : "The link names no chain." };
+    const pkg = q.get("pkg") || "";
+    if (!validPkg(pkg)) return { error: "The link's realm path is not a valid gno.land/r/ path." };
+    const func = q.get("func") || "";
+    if (!validFunc(func)) return { error: "The link's function name is not an exported function." };
+    const args = q.getAll("arg");
+    const names = q.getAll("name");
+    if (args.length > LIMITS.args) return { error: `The link has more than ${LIMITS.args} arguments.` };
+    if (names.length !== 0 && names.length !== args.length) return { error: "The link's argument names do not match its arguments." };
+    if (args.some((a) => a.length > LIMITS.argLen)) return { error: "An argument in the link is too long." };
+    const send = q.get("send") || "";
+    if (send && !validCoins(send)) return { error: "The link's amount to send is not valid coins." };
+    const gasRaw = q.get("gas");
+    let gas = LIMITS.defaultGas;
+    if (gasRaw !== null) {
+      if (!/^[0-9]{1,10}$/.test(gasRaw)) return { error: "The link's gas is not a number." };
+      gas = Number(gasRaw);
+    }
+    if (gas < 1 || gas > LIMITS.gasMax) return { error: "The link's gas is out of range." };
+    return {
+      call: {
+        chain, net, pkg, func, send, gas,
+        args: args.map((value, i) => ({ value, name: validName(names[i] || "") ? names[i] : "" })),
+      },
+    };
+  }
+
+  // A realm parameter (the cur realm of a crossing function) is filled in
+  // by the chain, not by the caller.
+  function isRealmParam(p) {
+    return typeof p.Type === "string" && p.Type.includes(".uverse.realm");
+  }
+
+  // matchFunc checks the call against the function list the chain returns
+  // for the realm (vm/qfuncs) and returns the parameters the caller fills,
+  // with the chain's own names and types.
+  function matchFunc(funcs, call) {
+    if (!Array.isArray(funcs)) return { error: "The chain returned no functions for this realm." };
+    const fn = funcs.find((f) => f && f.FuncName === call.func);
+    if (!fn) return { error: `The realm has no exported function ${call.func}.` };
+    const params = (fn.Params || []).filter((p) => !isRealmParam(p));
+    if (params.length !== call.args.length) {
+      return { error: `${call.func} takes ${params.length} argument${params.length === 1 ? "" : "s"}, the link gives ${call.args.length}.` };
+    }
+    const fields = params.map((p, i) => {
+      const value = call.args[i].value;
+      return { name: p.Name, type: p.Type, value, warning: checkType(p.Type, value), linkName: call.args[i].name };
+    });
+    return { fields };
+  }
+
+  // checkType warns when a value cannot parse as the parameter's type, so
+  // the visitor sees it before paying for a call that will fail.
+  function checkType(type, v) {
+    if (/^u?int(8|16|32|64)?$/.test(type)) {
+      if (!/^-?[0-9]+$/.test(v)) return `Not a whole number, but ${type} expects one.`;
+      if (type.startsWith("u") && v.startsWith("-")) return `${type} cannot be negative.`;
+      return "";
+    }
+    if (type === "bool") return v === "true" || v === "false" ? "" : "bool expects true or false.";
+    if (type === "float32" || type === "float64") return /^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$/.test(v) ? "" : `Not a number, but ${type} expects one.`;
+    if (type === ".uverse.address" || type === "address") return /^g1[02-9ac-hj-np-z]{38}$/.test(v) ? "" : "Not a gno address (g1…).";
+    return "";
+  }
+
+  // fee is the fee to offer for gas at the chain's gas price, with a 10%
+  // margin because the price can rise between this page and the block.
+  function fee(gas, price) {
+    const g = BigInt(price.gas);
+    const a = BigInt(price.amount);
+    if (g <= 0n) return 1n;
+    const exact = (BigInt(gas) * a + g - 1n) / g;
+    return (exact * 11n + 9n) / 10n;
+  }
+
+  // parseGasPrice reads auth/gasprice: {"gas":"1000","price":"1ugnot"}.
+  function parseGasPrice(obj) {
+    const m = /^([0-9]+)ugnot$/.exec((obj && obj.price) || "");
+    const gas = obj && /^[0-9]+$/.test(obj.gas || "") ? obj.gas : "";
+    if (!m || !gas) return null;
+    return { gas, amount: m[1] };
+  }
+
+  // formatCoins writes ugnot as GNOT, other denoms as they are.
+  function formatCoins(s) {
+    if (!s) return "nothing";
+    return s.split(",").map((c) => {
+      const m = /^([0-9]+)(.+)$/.exec(c);
+      if (!m) return c;
+      return m[2] === "ugnot" ? `${formatUgnot(BigInt(m[1]))} GNOT` : `${m[1]} ${m[2]}`;
+    }).join(" + ");
+  }
+
+  function formatUgnot(n) {
+    const whole = n / 1000000n;
+    const frac = (n % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
+    const w = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return frac ? `${w}.${frac}` : w;
+  }
+
+  function ugnotIn(send) {
+    let total = 0n;
+    for (const c of (send || "").split(",")) {
+      const m = /^([0-9]+)ugnot$/.exec(c);
+      if (m) total += BigInt(m[1]);
+    }
+    return total;
+  }
+
+  const api = { NETWORKS, LIMITS, parse, matchFunc, checkType, fee, parseGasPrice, formatCoins, formatUgnot, ugnotIn, validPkg, validFunc, validCoins, isRealmParam };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.BobSign = api;
+})(typeof self !== "undefined" ? self : this);

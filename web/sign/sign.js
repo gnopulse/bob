@@ -1,0 +1,281 @@
+// The Bob signing page. It reads a call from the link, checks it against
+// the chain, and gives it to Adena when the visitor presses Sign. All text
+// from the link or the chain goes into the page as text, never as HTML.
+
+(function () {
+  "use strict";
+  const S = window.BobSign;
+  const $ = (id) => document.getElementById(id);
+  const show = (el, on = true) => { el.hidden = !on; };
+
+  const state = { call: null, price: null, verified: false, address: "", busy: false };
+
+  function fail(msg) {
+    $("error-text").textContent = msg;
+    show($("error"));
+    show($("call"), false);
+    show($("done"), false);
+  }
+
+  function status(msg, kind) {
+    const el = $("status");
+    el.textContent = msg || "";
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  // rpc runs an ABCI query and returns the decoded data, or throws with the
+  // chain's error message.
+  async function abci(path, data) {
+    const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: data ? btoa(data) : "" } };
+    const res = await fetch(state.call.net.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`RPC answered ${res.status}`);
+    const json = await res.json();
+    const r = json && json.result && json.result.response && json.result.response.ResponseBase;
+    if (!r) throw new Error("Unexpected RPC answer");
+    if (r.Error) {
+      const log = String(r.Log || "");
+      const m = /package not found[^\n]*/.exec(log);
+      throw new Error(m ? m[0] : "The chain refused the query");
+    }
+    const bytes = Uint8Array.from(atob(r.Data || ""), (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function renderCall(c) {
+    const net = c.net;
+    const badge = $("net");
+    badge.textContent = `${net.name} · ${c.chain}`;
+    badge.className = "net " + (net.mainnet ? "main" : "test");
+    show($("mainnet"), net.mainnet);
+
+    $("func").textContent = c.func;
+    const path = c.pkg.slice("gno.land".length);
+    $("realm").textContent = c.pkg;
+    $("realm").href = net.web + path;
+    $("source").href = net.web + path + "$source";
+    $("send").textContent = S.formatCoins(c.send);
+    $("gas").value = String(c.gas);
+    show($("call"));
+  }
+
+  function renderArgs(fields) {
+    const tbody = $("args").querySelector("tbody");
+    tbody.textContent = "";
+    for (const f of fields) {
+      const tr = document.createElement("tr");
+      const name = document.createElement("td");
+      name.textContent = f.name;
+      if (f.linkName && f.linkName !== f.name) {
+        const note = document.createElement("div");
+        note.className = "muted small";
+        note.textContent = `the page called it "${f.linkName}"`;
+        name.appendChild(note);
+      }
+      const type = document.createElement("td");
+      type.className = "mono small";
+      type.textContent = f.type.replace(/^\.uverse\./, "");
+      const val = document.createElement("td");
+      const code = document.createElement("code");
+      code.className = "value";
+      code.textContent = f.value === "" ? "(empty)" : f.value;
+      val.appendChild(code);
+      if (f.warning) {
+        const w = document.createElement("div");
+        w.className = "warn-text small";
+        w.textContent = f.warning;
+        val.appendChild(w);
+      }
+      tr.append(name, type, val);
+      tbody.appendChild(tr);
+    }
+    show($("args"), fields.length > 0);
+    show($("noargs"), fields.length === 0);
+  }
+
+  function renderFee() {
+    if (!state.price) { $("fee").textContent = "unknown"; return; }
+    const f = S.fee(state.call.gas, state.price);
+    $("fee").textContent = `up to ${S.formatUgnot(f)} GNOT (${state.call.gas.toLocaleString("en-US")} gas)`;
+  }
+
+  async function verify() {
+    const c = state.call;
+    const check = $("check");
+    try {
+      const [funcsRaw, priceRaw] = await Promise.all([abci("vm/qfuncs", c.pkg), abci("auth/gasprice").catch(() => "")]);
+      try { state.price = S.parseGasPrice(JSON.parse(priceRaw)); } catch { state.price = null; }
+      renderFee();
+      const m = S.matchFunc(JSON.parse(funcsRaw), c);
+      if (m.error) throw new Error(m.error);
+      renderArgs(m.fields);
+      const warned = m.fields.some((f) => f.warning);
+      check.className = "banner " + (warned ? "warn" : "good");
+      check.textContent = warned
+        ? `${c.func} exists on ${c.chain}, but an argument looks wrong for its type. The call will probably fail.`
+        : `${c.func} exists on ${c.chain} and the arguments match its parameters.`;
+      if (!state.price) {
+        check.className = "banner warn";
+        check.textContent = "Could not read the chain's gas price, so the fee cannot be worked out. Try again later.";
+        return;
+      }
+      state.verified = true;
+      $("connect").disabled = false;
+    } catch (e) {
+      check.className = "banner bad";
+      check.textContent = `Could not confirm this call on ${c.chain}: ${e.message}`;
+    }
+  }
+
+  function adena() { return window.adena; }
+
+  async function waitForAdena() {
+    for (let i = 0; i < 20 && !adena(); i++) await new Promise((r) => setTimeout(r, 100));
+    return adena();
+  }
+
+  const okStatus = (r) => r && (r.status === "success" || r.type === "ALREADY_CONNECTED" || r.code === 0);
+  const refused = (r) => /reject|cancel|denied/i.test(`${(r && r.type) || ""} ${(r && r.message) || ""}`);
+
+  async function ensureNetwork(a) {
+    const c = state.call;
+    const acct = await a.GetAccount();
+    if (!okStatus(acct) || !acct.data || !acct.data.address) throw new Error("Adena is locked. Unlock it and try again.");
+    if (acct.data.chainId === c.chain) return acct.data.address;
+    status(`Asking Adena to switch to ${c.net.name}…`);
+    let sw = await a.SwitchNetwork(c.chain);
+    if (!okStatus(sw) && sw && sw.type === "UNADDED_NETWORK") {
+      status(`Asking Adena to add ${c.net.name}…`);
+      const add = await a.AddNetwork({ chainId: c.chain, chainName: c.net.name, rpcUrl: c.net.rpc });
+      if (!okStatus(add)) throw new Error(refused(add) ? "You declined adding the network." : (add && add.message) || "Adena could not add the network.");
+      sw = await a.SwitchNetwork(c.chain);
+    }
+    if (!okStatus(sw)) throw new Error(refused(sw) ? "You declined switching networks." : (sw && sw.message) || "Adena could not switch networks.");
+    const again = await a.GetAccount();
+    if (!okStatus(again) || again.data.chainId !== c.chain) throw new Error(`Adena is not on ${c.chain}.`);
+    return again.data.address;
+  }
+
+  async function balanceWarning(address) {
+    try {
+      const raw = await abci(`bank/balances/${address}`);
+      const coins = JSON.parse(raw);
+      const have = S.ugnotIn(String(coins).replace(/"/g, ""));
+      const need = S.ugnotIn(state.call.send) + S.fee(state.call.gas, state.price);
+      if (have < need) return `This account holds ${S.formatUgnot(have)} GNOT, less than the ${S.formatUgnot(need)} GNOT the call can cost.`;
+    } catch { /* the balance is a courtesy check; Adena shows the real one */ }
+    return "";
+  }
+
+  async function connect() {
+    if (state.busy || !state.verified) return;
+    state.busy = true;
+    status("");
+    try {
+      const a = await waitForAdena();
+      if (!a) {
+        status("Adena is not installed in this browser. Get it at adena.app, then reload this page.", "bad");
+        return;
+      }
+      const est = await a.AddEstablish("Bob signer");
+      if (!okStatus(est)) throw new Error(refused(est) ? "You declined the connection." : (est && est.message) || "Adena did not connect.");
+      state.address = await ensureNetwork(a);
+      const acct = $("account");
+      acct.textContent = `Signing as ${state.address}`;
+      show(acct);
+      show($("connect"), false);
+      show($("sign"));
+      $("sign").disabled = false;
+      const warn = await balanceWarning(state.address);
+      status(warn, warn ? "warn" : "");
+    } catch (e) {
+      status(e.message, "bad");
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function sign() {
+    if (state.busy || !state.verified || !state.address) return;
+    state.busy = true;
+    $("sign").disabled = true;
+    const c = state.call;
+    try {
+      const a = adena();
+      // The account or network may have changed since connecting.
+      const address = await ensureNetwork(a);
+      if (address !== state.address) throw new Error("The Adena account changed. Check the account above and press Sign again.");
+      status("Waiting for you to confirm in Adena…");
+      const res = await a.DoContract({
+        messages: [{
+          type: "/vm.m_call",
+          value: { caller: address, send: c.send, max_deposit: "", pkg_path: c.pkg, func: c.func, args: c.args.map((x) => x.value) },
+        }],
+        gasFee: Number(S.fee(c.gas, state.price)),
+        gasWanted: c.gas,
+        memo: "",
+      });
+      if (!res || res.status !== "success") {
+        throw new Error(refused(res) ? "You declined the transaction. Nothing was sent." : (res && res.message) || "The transaction failed.");
+      }
+      const d = res.data || {};
+      done(d.hash || d.txHash || "", d.height || "");
+    } catch (e) {
+      status(e.message, "bad");
+      $("sign").disabled = false;
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  function done(hash, height) {
+    const c = state.call;
+    show($("call"), false);
+    $("hash").textContent = hash ? `Transaction ${hash}` : "";
+    $("height").textContent = height ? String(height) : "the next block";
+    $("back").href = c.net.web + c.pkg.slice("gno.land".length);
+    if (c.chain === "gnoland-1" && hash) {
+      $("explorer").href = "https://gnoscan.io/transactions/details?txhash=" + encodeURIComponent(hash);
+      show($("explorer"));
+    }
+    show($("done"));
+  }
+
+  function editGas() {
+    const row = $("gas-row");
+    show(row, row.hidden);
+    if (!row.hidden) $("gas").focus();
+  }
+
+  function setGas() {
+    const v = Number($("gas").value);
+    if (Number.isInteger(v) && v >= 1 && v <= S.LIMITS.gasMax) {
+      state.call.gas = v;
+      $("gas").classList.remove("invalid");
+      renderFee();
+    } else {
+      $("gas").classList.add("invalid");
+    }
+  }
+
+  function init() {
+    show($("app"));
+    // Refuse to run inside another site's frame, where buttons could be
+    // dressed up as something else.
+    if (window.top !== window.self) {
+      fail("This page cannot be shown inside another page. Open the link directly.");
+      return;
+    }
+    const parsed = S.parse(window.location.search);
+    if (parsed.error) { fail(parsed.error); return; }
+    state.call = parsed.call;
+    document.title = `Sign ${parsed.call.func} · Bob`;
+    renderCall(parsed.call);
+    $("connect").addEventListener("click", connect);
+    $("sign").addEventListener("click", sign);
+    $("edit-gas").addEventListener("click", editGas);
+    $("gas").addEventListener("input", setGas);
+    verify();
+  }
+
+  init();
+})();
