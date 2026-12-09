@@ -173,7 +173,7 @@ func TestForm(t *testing.T) {
 <gno-textarea name="memo" placeholder="Memo" rows="10" />
 <gno-select name="token" value="BRICK" description="Which token" />
 <gno-select name="token" value="GNOT" selected="true" />
-<gno-input name="confirm" type="checkbox" value="true" placeholder="I checked the address" />
+<gno-input name="confirm" type="checkbox" value="I checked the address" />
 <gno-input name="speed" type="radio" value="slow" />
 <gno-input name="speed" type="radio" value="fast" checked="true" />
 </gno-form>

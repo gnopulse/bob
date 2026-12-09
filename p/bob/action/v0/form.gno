@@ -45,7 +45,8 @@ type Select struct {
 	Required          bool
 }
 
-// Checkbox is one box; checked boxes submit Name=Value.
+// Checkbox is one box; a checked box submits Name=Value. With no Value it
+// submits its Label.
 type Checkbox struct {
 	Name, Value, Label, Description string
 	Checked                         bool
@@ -115,12 +116,17 @@ func (f Select) markup() string {
 }
 
 func (f Checkbox) markup() string {
-	v := f.Value
+	// gnoweb labels a box "value - placeholder", so with no Value the
+	// label itself is the value: the box reads as its label and submits it.
+	v, label := f.Value, f.Label
+	if v == "" {
+		v, label = label, ""
+	}
 	if v == "" {
 		v = "true"
 	}
 	s := `<gno-input name="` + attr(f.Name) + `" type="checkbox" value="` + attr(v) + `"`
-	s += optAttr("placeholder", f.Label) + optAttr("description", f.Description)
+	s += optAttr("placeholder", label) + optAttr("description", f.Description)
 	if f.Checked {
 		s += ` checked="true"`
 	}
