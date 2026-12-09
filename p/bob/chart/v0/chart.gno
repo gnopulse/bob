@@ -126,6 +126,11 @@ func newPlot(title string, w, h float64, lo, hi float64, o Options, legend []str
 	if len(legend) > 1 && !o.HideLegend {
 		top = drawLegend(d, legend, o, w, top)
 	}
+	if o.Format == Integer && hi-lo < 4 {
+		// Whole-number axes need whole-number steps: 0..1 would label
+		// 0, 0.25, 0.5 … as 0, 0, 1 ….
+		hi = lo + 4
+	}
 	ticks, min, max := niceTicks(lo, hi, 4)
 	// The axis labels' width decides where the plot starts.
 	labelW := 0.0

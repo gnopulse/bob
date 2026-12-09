@@ -27,8 +27,10 @@ import (
 const DefaultSigner = "https://sign.gnopulse.xyz/"
 
 // DefaultGas is the gas wanted when a Call does not set one: enough for a
-// typical realm call. The fee follows the chain's gas price.
-const DefaultGas = 10_000_000
+// typical realm call, including loading a realm with several imports
+// (about 6M on its own). Gas is paid in full whether used or not, so a
+// realm that knows its calls are cheaper or dearer should set Gas.
+const DefaultGas = 30_000_000
 
 const (
 	maxArgs     = 16

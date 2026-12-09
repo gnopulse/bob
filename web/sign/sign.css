@@ -67,3 +67,4 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); fon
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 @media (max-width: 520px) { .card { padding: 18px; } td:first-child { white-space: normal; } }
 .net:empty { display: none; }
+.summary dd.light { font-weight: 400; color: var(--muted); font-size: 13px; }

@@ -1,0 +1,421 @@
+package bricks
+
+import (
+	"strconv"
+	"strings"
+	"time"
+
+	"gno.land/p/bob/action/v0"
+	"gno.land/p/bob/chart/v0"
+	"gno.land/p/bob/ui/v0"
+)
+
+const perPage = 20
+
+// Render draws the BRICK pages. Routes: "" (home), "holders", "send",
+// "account", "activity" and "plain" (the same data without Bob).
+func Render(path string) string {
+	req := ui.ParseRequest(ui.RealmURL(pkgPath), path)
+	switch req.Route {
+	case "":
+		return home(req)
+	case "holders":
+		return holdersPage(req)
+	case "send":
+		return sendPage(req)
+	case "account":
+		return accountPage(req)
+	case "activity":
+		return activityPage(req)
+	case "plain":
+		return plainPage()
+	}
+	return ui.Page(
+		nav(req, ""),
+		ui.Empty("search", "Page not found", "There is no BRICK page at "+req.Route+".", ui.Button("Back to BRICK", req.Path(""))),
+	)
+}
+
+// callGas covers a claim or transfer with room to spare: measured at
+// 12M to 22M on gnodev, growing slowly with the number of holders.
+const callGas = 50_000_000
+
+func call(fn string, args ...action.Arg) action.Call {
+	return action.Call{Pkg: pkgPath, Func: fn, Args: args, Signer: signer, Gas: callGas}
+}
+
+func nav(req ui.Request, active string) string {
+	return ui.Page(
+		ui.Breadcrumb(ui.Crumb{Label: "Bob", Href: "/r/bob/gallery/v0"}, ui.Crumb{Label: "BRICK"}),
+		ui.Tabs(req.Path(active),
+			ui.Tab{Label: "Overview", Href: req.Path("")},
+			ui.Tab{Label: "Holders", Href: req.Path("holders")},
+			ui.Tab{Label: "Send", Href: req.Path("send")},
+			ui.Tab{Label: "My account", Href: req.Path("account")},
+			ui.Tab{Label: "Activity", Href: req.Path("activity")},
+		),
+	)
+}
+
+func home(req ui.Request) string {
+	today := dayOf(time.Now().Unix())
+	week := lastDays(7)
+	weekClaims := 0
+	for _, d := range week {
+		weekClaims += d.Claims
+	}
+	return ui.Page(
+		nav(req, ""),
+		ui.Hero("BRICK",
+			"A free test token on gno.land. Claim 100 BRICK every hour, send it to friends, and watch this page update. Everything here is drawn by the Bob UI kit, on chain.",
+			action.SignButton("Claim 100 BRICK", call("Claim")),
+			ui.Button("Send BRICK", req.Path("send"), ui.Outline),
+			ui.Button("See this page without Bob", req.Path("plain"), ui.Outline),
+		),
+		ui.Stats(
+			ui.Stat{Label: "Holders", Icon: "users", Value: ui.Number(int64(Holders())), Href: req.Path("holders")},
+			ui.Stat{Label: "Supply", Icon: "coins", Value: ui.Compact(float64(TotalSupply()) / float64(unit)), Note: "BRICK claimed so far"},
+			ui.Stat{Label: "Claims today", Icon: "gift", Value: ui.Number(int64(today.Claims)), Note: ui.Number(int64(weekClaims)) + " this week"},
+			ui.Stat{Label: "Transfers", Icon: "swap", Value: ui.Number(int64(totalTransfers)), Note: ui.Compact(float64(transferVolume)/float64(unit)) + " BRICK moved", Href: req.Path("activity")},
+		),
+		ui.Section("Claims and transfers", claimsChart(14)),
+		ui.Columns(
+			ui.Heading(3, "Who holds BRICK")+supplyDonut(),
+			ui.Heading(3, "Latest activity")+feed(req, 6)+"\n\n"+ui.Link("All activity", req.Path("activity")),
+		),
+		ui.Section("Top holders", holdersTable(req, "balance", true, 0, 5), ui.Link("All holders", req.Path("holders"))),
+		ui.Section("How it works",
+			ui.Steps(
+				ui.Step{Title: "Install Adena", Text: "the gno.land wallet, and pick this network."},
+				ui.Step{Title: "Press Claim", Text: "the signing page shows the exact call and hands it to Adena."},
+				ui.Step{Title: "Confirm in Adena", Text: "100 BRICK lands in your account within a block."},
+			),
+			ui.FoldedAlert(ui.Note, "No wallet?", "Every button also has a gnokey command. Open "+action.HelpLink("the Claim function page", call("Claim"))+" to run it from a terminal."),
+		),
+		footer(),
+	)
+}
+
+func footer() string {
+	return ui.Footer("BRICK is a demo token with no value. Built with " + ui.Link("Bob", "/r/bob/gallery/v0") + ", a UI kit for realm pages. " + ui.Link("Read the code", ui.RealmURL(pkgPath)+"$source") + ".")
+}
+
+func lastDays(n int) []Day {
+	now := time.Now().Unix()
+	out := make([]Day, n)
+	for i := 0; i < n; i++ {
+		out[i] = dayOf(now - int64(n-1-i)*86400)
+	}
+	return out
+}
+
+func claimsChart(n int) string {
+	now := time.Now().Unix()
+	labels := make([]string, n)
+	claims := make([]float64, n)
+	transfers := make([]float64, n)
+	for i, d := range lastDays(n) {
+		labels[i] = time.Unix(now-int64(n-1-i)*86400, 0).UTC().Format("Jan 2")
+		claims[i] = float64(d.Claims)
+		transfers[i] = float64(d.Transfers)
+	}
+	return chart.Bars("Last "+strconv.Itoa(n)+" days", labels, []chart.Series{
+		{Name: "Claims", Values: claims},
+		{Name: "Transfers", Values: transfers},
+	}, chart.Options{Format: chart.Integer})
+}
+
+func supplyDonut() string {
+	var pts []chart.Point
+	rest := TotalSupply()
+	byBalance.IterateByOffset(0, 5, func(_ string, v any) bool {
+		a := v.(address)
+		b := Token.BalanceOf(a)
+		pts = append(pts, chart.Point{Label: ui.ShortAddress(a.String()), Value: float64(b) / float64(unit)})
+		rest -= b
+		return false
+	})
+	if rest > 0 {
+		pts = append(pts, chart.Point{Label: "Everyone else", Value: float64(rest) / float64(unit)})
+	}
+	return chart.Donut("", pts, chart.Options{Width: 420, Height: 200, Suffix: ""})
+}
+
+// holdersTable lists holders in the given order, from offset.
+func holdersTable(req ui.Request, sortBy string, desc bool, offset, count int) string {
+	var rows [][]string
+	rank := offset
+	add := func(a address) {
+		rank++
+		bal := Token.BalanceOf(a)
+		share := 0.0
+		if ts := TotalSupply(); ts > 0 {
+			share = float64(bal) / float64(ts)
+		}
+		rows = append(rows, []string{
+			strconv.Itoa(rank),
+			ui.User(a.String(), ""),
+			ui.Amount(bal, Decimals),
+			ui.Percent(share, 1),
+			ui.Number(int64(ClaimsOf(a))),
+		})
+	}
+	switch {
+	case sortBy == "address" && !desc:
+		holderKeys.IterateByOffset(offset, count, func(k string, _ any) bool { add(address(k)); return false })
+	case sortBy == "address":
+		holderKeys.ReverseIterateByOffset(offset, count, func(k string, _ any) bool { add(address(k)); return false })
+	case !desc:
+		byBalance.ReverseIterateByOffset(offset, count, func(_ string, v any) bool { add(v.(address)); return false })
+	default:
+		byBalance.IterateByOffset(offset, count, func(_ string, v any) bool { add(v.(address)); return false })
+	}
+	return ui.Table{
+		Columns: []ui.Column{
+			{Title: "#", Align: ui.Right},
+			{Title: "Holder", SortKey: "address"},
+			{Title: "Balance", Align: ui.Right, SortKey: "balance"},
+			{Title: "Share", Align: ui.Right},
+			{Title: "Claims", Align: ui.Right},
+		},
+		Rows:   rows,
+		Empty:  "Nobody holds BRICK yet. Claim some to be first.",
+		SortBy: sortBy,
+		Desc:   desc,
+		SortLink: func(key string, d bool) string {
+			return req.Path("holders", "sort", key, "order", order(d))
+		},
+	}.String()
+}
+
+func order(desc bool) string {
+	if desc {
+		return "desc"
+	}
+	return "asc"
+}
+
+func holdersPage(req ui.Request) string {
+	sortBy := req.Get("sort")
+	if sortBy != "address" {
+		sortBy = "balance"
+	}
+	desc := req.Get("order") != "asc"
+	if sortBy == "address" && req.Get("order") == "" {
+		desc = false
+	}
+	total := Holders()
+	pages := (total + perPage - 1) / perPage
+	if pages < 1 {
+		pages = 1
+	}
+	page := req.Int("page", 1, 1, pages)
+	return ui.Page(
+		nav(req, "holders"),
+		ui.Title("Holders", ui.Plural(int64(total), "address holds", "addresses hold")+" BRICK. Click a column to sort."),
+		holdersTable(req, sortBy, desc, (page-1)*perPage, perPage),
+		ui.Pager(page, pages, func(p int) string {
+			return req.Path("holders", "sort", sortBy, "order", order(desc), "page", strconv.Itoa(p))
+		}),
+		footer(),
+	)
+}
+
+// sendPage takes a recipient and an amount, then shows the call to sign.
+func sendPage(req ui.Request) string {
+	to := strings.TrimSpace(req.Get("to"))
+	amt := strings.TrimSpace(req.Get("amount"))
+	form := action.Form{Path: "send", Fields: []action.Field{
+		action.Input{Name: "to", Label: "Recipient address (g1…)", Value: to, Required: true},
+		action.Input{Name: "amount", Label: "Amount of BRICK, e.g. 12.5", Value: amt, Required: true},
+	}}.String()
+	out := ui.Page(nav(req, "send"), ui.Title("Send BRICK", "Fill in the form, check the call, then sign it with Adena."))
+	if to == "" && amt == "" {
+		return out + ui.Page(form, footer())
+	}
+	var problems []string
+	if !address(to).IsValid() {
+		problems = append(problems, "The recipient is not a valid gno address.")
+	}
+	base, err := parseAmount(amt)
+	if err != "" {
+		problems = append(problems, err)
+	}
+	if len(problems) > 0 {
+		return out + ui.Page(ui.Alert(ui.Warning, "Check the form", ui.List(problems...)), form, footer())
+	}
+	c := call("Transfer", action.A("to", to), action.A("amount", strconv.FormatInt(base, 10)))
+	return out + ui.Page(
+		ui.Alert(ui.Tip, "Ready to sign", "You are sending **"+ui.Text(ui.Amount(base, Decimals))+" BRICK** to "+ui.User(to, "")+". The amount is sent in base units: 1 BRICK is 1,000,000."),
+		action.Review("Review the transfer", c),
+		ui.Details("Change the amount or recipient", form, false),
+		footer(),
+	)
+}
+
+// parseAmount reads a BRICK amount like "12.5" into base units.
+func parseAmount(s string) (int64, string) {
+	if s == "" {
+		return 0, "Enter an amount."
+	}
+	whole, frac := s, ""
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		whole, frac = s[:i], s[i+1:]
+	}
+	if whole == "" {
+		whole = "0"
+	}
+	if len(frac) > Decimals {
+		return 0, "BRICK has at most 6 decimals."
+	}
+	for len(frac) < Decimals {
+		frac += "0"
+	}
+	w, err1 := strconv.ParseInt(whole, 10, 64)
+	f, err2 := strconv.ParseInt(frac, 10, 64)
+	if err1 != nil || err2 != nil || w < 0 || f < 0 || strings.ContainsAny(s, "+-") {
+		return 0, "The amount must be a positive number, like 12.5."
+	}
+	if w > 9_000_000_000_000 {
+		return 0, "That amount is too large."
+	}
+	n := w*unit + f
+	if n == 0 {
+		return 0, "The amount must be more than zero."
+	}
+	return n, ""
+}
+
+func accountPage(req ui.Request) string {
+	addr := strings.TrimSpace(req.Get("addr"))
+	form := action.Form{Path: "account", Fields: []action.Field{
+		action.Input{Name: "addr", Label: "Your address (g1…)", Value: addr, Required: true},
+	}}.String()
+	out := ui.Page(nav(req, "account"), ui.Title("My account", "Look up any address: its balance, its claims and when it can claim next."))
+	if addr == "" {
+		return out + ui.Page(form, footer())
+	}
+	if !address(addr).IsValid() {
+		return out + ui.Page(ui.Alert(ui.Warning, "Not an address", "Addresses start with g1 and are 40 characters long."), form, footer())
+	}
+	a := address(addr)
+	bal := Token.BalanceOf(a)
+	now := time.Now().Unix()
+	next := NextClaim(a)
+	var claim string
+	if now >= next {
+		claim = ui.Status(ui.Success, "Can claim now")
+	} else {
+		claim = ui.Status(ui.Warning, "Next claim in "+waitText(next-now))
+	}
+	rank := "none"
+	if k := holderKeys.Get(addr); k != nil {
+		rank = "#" + ui.Number(int64(rankOf(k.(string))))
+	}
+	mine := latest(0, 10, func(e Event) bool { return e.To == a || e.From == a })
+	return out + ui.Page(
+		ui.Identicon(addr, 64),
+		ui.Heading(2, ui.ShortAddress(addr)),
+		ui.Code(addr),
+		ui.Stats(
+			ui.Stat{Label: "Balance", Icon: "coins", Value: ui.Amount(bal, Decimals), Note: "BRICK"},
+			ui.Stat{Label: "Claims", Icon: "gift", Value: ui.Number(int64(ClaimsOf(a)))},
+			ui.Stat{Label: "Rank", Icon: "chart-bar", Value: rank, Note: "of " + ui.Number(int64(Holders()))},
+		),
+		claim,
+		accountActions(req, now >= next),
+		ui.Section("Recent activity", eventsTable(mine, "No recent activity for this address.")),
+		ui.Details("Look up another address", form, false),
+		footer(),
+	)
+}
+
+// rankOf is the position of a byBalance key, 1 for the largest holder.
+func rankOf(key string) int {
+	n := 0
+	byBalance.Iterate("", key, func(_ string, _ any) bool { n++; return false })
+	return n + 1
+}
+
+func activityPage(req ui.Request) string {
+	total := activity.Size()
+	pages := (total + perPage - 1) / perPage
+	if pages < 1 {
+		pages = 1
+	}
+	page := req.Int("page", 1, 1, pages)
+	evs := latest((page-1)*perPage, perPage, nil)
+	return ui.Page(
+		nav(req, "activity"),
+		ui.Title("Activity", "The latest "+ui.Plural(int64(total), "claim or transfer", "claims and transfers")+", newest first."),
+		eventsTable(evs, "Nothing has happened yet."),
+		ui.Pager(page, pages, func(p int) string { return req.Path("activity", "page", strconv.Itoa(p)) }),
+		footer(),
+	)
+}
+
+func eventsTable(evs []Event, empty string) string {
+	now := time.Now().Unix()
+	var rows [][]string
+	for _, e := range evs {
+		from := ui.Italic("faucet")
+		kind := ui.Badge("Claim", ui.Success)
+		if e.Kind == "transfer" {
+			from = ui.User(e.From.String(), "")
+			kind = ui.Badge("Transfer", ui.Info)
+		}
+		rows = append(rows, []string{kind, from, ui.User(e.To.String(), ""), ui.Amount(e.Amount, Decimals), ui.Ago(now - e.Time)})
+	}
+	return ui.Table{
+		Columns: []ui.Column{{Title: "Type"}, {Title: "From"}, {Title: "To"}, {Title: "BRICK", Align: ui.Right}, {Title: "When", Align: ui.Right}},
+		Rows:    rows,
+		Empty:   empty,
+	}.String()
+}
+
+// feed is a compact list of the latest events.
+func feed(req ui.Request, n int) string {
+	evs := latest(0, n, nil)
+	if len(evs) == 0 {
+		return ui.Paragraph("Nothing yet. Be the first to claim.")
+	}
+	now := time.Now().Unix()
+	var items []string
+	for _, e := range evs {
+		if e.Kind == "claim" {
+			items = append(items, ui.User(e.To.String(), "")+" claimed "+ui.Bold(ui.Amount(e.Amount, Decimals))+" · "+ui.Text(ui.Ago(now-e.Time)))
+		} else {
+			items = append(items, ui.User(e.From.String(), "")+" sent "+ui.Bold(ui.Amount(e.Amount, Decimals))+" to "+ui.User(e.To.String(), "")+" · "+ui.Text(ui.Ago(now-e.Time)))
+		}
+	}
+	return ui.List(items...)
+}
+
+// plainPage is the same information written the way most realms do it
+// today, as a point of comparison.
+func plainPage() string {
+	var b strings.Builder
+	b.WriteString("# BRICK\n\n")
+	b.WriteString("Name: Brick  \nSymbol: BRICK  \nDecimals: 6  \n")
+	b.WriteString("Total supply: " + itoa(TotalSupply()) + "  \n")
+	b.WriteString("Holders: " + itoa(int64(Holders())) + "  \n")
+	b.WriteString("Claims: " + itoa(int64(totalClaims)) + "  \nTransfers: " + itoa(int64(totalTransfers)) + "\n\n")
+	b.WriteString("To claim, call Claim. To send, call Transfer(to, amount).\n\n")
+	b.WriteString("## Holders\n\n")
+	byBalance.IterateByOffset(0, 10, func(_ string, v any) bool {
+		a := v.(address)
+		b.WriteString("- " + a.String() + ": " + itoa(Token.BalanceOf(a)) + "\n")
+		return false
+	})
+	b.WriteString("\n[Back to the Bob version](" + ui.RealmURL(pkgPath) + ")\n")
+	return b.String()
+}
+
+// accountActions offers Claim only when the faucet is open for the account.
+func accountActions(req ui.Request, canClaim bool) string {
+	send := ui.Button("Send BRICK", req.Path("send"), ui.Outline)
+	if !canClaim {
+		return ui.Buttons(send)
+	}
+	return ui.Buttons(action.SignButton("Claim 100 BRICK", call("Claim")), send)
+}

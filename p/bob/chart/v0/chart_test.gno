@@ -290,3 +290,12 @@ func TestSizeClamped(t *testing.T) {
 		t.Errorf("size not clamped: %.120s", src)
 	}
 }
+
+func TestIntegerAxisHasWholeSteps(t *testing.T) {
+	_, src := decode(t, Bar("", []Point{{"a", 0}, {"b", 1}}, Options{Format: Integer}))
+	for _, want := range []string{">0</text>", ">1</text>", ">2</text>", ">3</text>", ">4</text>"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("axis missing %q", want)
+		}
+	}
+}

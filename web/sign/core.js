@@ -15,7 +15,7 @@
     "dev": { name: "Local gnodev", web: "http://127.0.0.1:8888", rpc: "http://127.0.0.1:26657", mainnet: false },
   };
 
-  const LIMITS = { args: 16, argLen: 1024, pkgLen: 256, funcLen: 64, gasMax: 1000000000, defaultGas: 10000000 };
+  const LIMITS = { args: 16, argLen: 1024, pkgLen: 256, funcLen: 64, gasMax: 1000000000, defaultGas: 30000000 };
 
   function validPkg(p) {
     if (typeof p !== "string" || p.length > LIMITS.pkgLen || !p.startsWith("gno.land/r/") || p.endsWith("/")) return false;

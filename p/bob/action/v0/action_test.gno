@@ -58,7 +58,7 @@ func TestSignURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.Get("chain") != "onyx-1" || q.Get("pkg") != transfer.Pkg || q.Get("func") != "Transfer" || q.Get("gas") != "10000000" {
+	if q.Get("chain") != "onyx-1" || q.Get("pkg") != transfer.Pkg || q.Get("func") != "Transfer" || q.Get("gas") != "30000000" {
 		t.Errorf("query = %v", q)
 	}
 	if args := q["arg"]; len(args) != 2 || args[1] != "100" {
