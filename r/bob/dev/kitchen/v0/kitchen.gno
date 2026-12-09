@@ -2,7 +2,10 @@
 // they look in gnoweb. It is a development aid and is not deployed.
 package kitchen
 
-import "gno.land/p/bob/ui/v0"
+import (
+	"gno.land/p/bob/chart/v0"
+	"gno.land/p/bob/ui/v0"
+)
 
 func Render(path string) string {
 	req := ui.ParseRequest("/r/bob/dev/kitchen/v0", path)
@@ -31,6 +34,21 @@ func Render(path string) string {
 			ui.Card{Icon: "hand", Title: "Actions", Body: "Buttons that open Adena with the call filled in.", Footer: ui.Badge("New", ui.Success)},
 			ui.Card{Icon: "table", Title: "Tables", Body: "Sortable, paginated tables."},
 		),
+		ui.Section("Charts"),
+		chart.Bar("Claims per day", []chart.Point{{"Mon", 12}, {"Tue", 30}, {"Wed", 22}, {"Thu", 41}, {"Fri", 38}, {"Sat", 17}, {"Sun", 25}}, chart.Options{ShowValues: true}),
+		chart.Line("Holders over time", days(30), []chart.Series{{Name: "Holders", Values: growth(30, 40, 9)}}, chart.Options{Area: true}),
+		chart.Line("Volume by token", days(14), []chart.Series{{Name: "BRICK", Values: growth(14, 300, 41)}, {Name: "GNOT", Values: growth(14, 520, 17)}, {Name: "GNS", Values: growth(14, 120, 63)}}, chart.Options{Suffix: " GNOT"}),
+		ui.Columns(
+			chart.Donut("Supply by holder", []chart.Point{{"Treasury", 400000}, {"alice", 120000}, {"bob", 90000}, {"carol", 30000}, {"Others", 60000}}, chart.Options{Width: 420}),
+			chart.HBar("Top realms by calls", []chart.Point{{"r/gnoswap/router", 48210}, {"r/bob/bricks", 21400}, {"r/gnoland/boards2", 9800}, {"r/sys/users", 4100}}, chart.Options{Width: 420, Format: chart.Integer}),
+		),
+		chart.Bars("Deposits vs withdrawals", []string{"W1", "W2", "W3", "W4", "W5", "W6"}, []chart.Series{{Name: "Deposits", Values: []float64{40, 52, 61, 48, 70, 82}}, {Name: "Withdrawals", Values: []float64{20, 31, 25, 40, 33, 29}}}, chart.Options{}),
+		chart.Bars("Fees by source (stacked)", []string{"Jan", "Feb", "Mar", "Apr", "May"}, []chart.Series{{Name: "Swaps", Values: []float64{12, 18, 25, 22, 30}}, {Name: "Mints", Values: []float64{5, 7, 6, 9, 12}}, {Name: "Other", Values: []float64{2, 3, 2, 4, 3}}}, chart.Options{Stacked: true, ShowValues: true, Prefix: "$"}),
+		ui.Table{Columns: []ui.Column{{Title: "Token"}, {Title: "Price", Align: ui.Right}, {Title: "7d"}}, Rows: [][]string{
+			{"BRICK", "0.42", chart.Sparkline(growth(20, 30, 5), 0, 0)},
+			{"GNS", "1.10", chart.Sparkline([]float64{9, 8, 8.5, 7, 6.2, 6.8, 5.9}, 0, 0)},
+		}}.String(),
+		chart.Bar("Empty chart", nil, chart.Options{Height: 160}),
 		ui.Section("Badges and status"),
 		ui.Paragraph("Inline pieces for tables and lists:"),
 		ui.Badges(ui.B("Live", ui.Success), ui.B("Beta", ui.Info), ui.B("Paused", ui.Warning), ui.B("Failed", ui.Caution), ui.B("Draft", ui.Note), ui.B("New", ui.Tip)),
@@ -70,4 +88,27 @@ func Render(path string) string {
 		ui.Empty("inbox", "No transfers yet", "When someone sends BRICK, it shows up here.", ui.Button("Claim 100 BRICK", "/r/bob/dev/kitchen/v0")),
 		ui.Footer("Built with "+ui.Link("Bob", "/r/bob/dev/kitchen/v0")),
 	)
+}
+
+func days(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "Dec " + ui.Number(int64(i+1))
+	}
+	return out
+}
+
+// growth makes a deterministic, gently noisy rising series.
+func growth(n int, start, seed float64) []float64 {
+	out := make([]float64, n)
+	v := start
+	for i := range out {
+		wobble := float64((int(seed)*(i+3)*7919)%23) - 9
+		v += start*0.05 + wobble
+		if v < 0 {
+			v = 0
+		}
+		out[i] = v
+	}
+	return out
 }
