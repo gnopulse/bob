@@ -42,14 +42,14 @@ func iconsPage(req ui.Request) string {
 	} else {
 		var rows [][]string
 		for _, n := range matches[start:end] {
-			rows = append(rows, []string{ui.Icon(n), ui.Code(n), ui.Code(`ui.Icon("` + n + `")`)})
+			rows = append(rows, []string{ui.Icon(n), ui.Code(n)})
 		}
-		body = ui.Table{Columns: []ui.Column{{Title: "Icon", Align: ui.Center}, {Title: "Name"}, {Title: "Code"}}, Rows: rows}.String() +
+		body = ui.Table{Columns: []ui.Column{{Title: "Icon", Align: ui.Center}, {Title: "Name"}}, Rows: rows}.String() +
 			ui.Pager(page, pages, func(p int) string { return req.Path("icons", "q", q, "page", strconv.Itoa(p)) })
 	}
 	return ui.Page(
 		nav(req, "icons"),
-		ui.Title("Icons", ui.Plural(int64(len(iconNames)), "icon", "icons")+" that gnoweb draws. Use them in cards, stats, tabs and empty states; Bob drops names it does not know."),
+		ui.Title("Icons", ui.Plural(int64(len(iconNames)), "icon", "icons")+" that gnoweb draws. Use them in cards, stats, tabs and empty states, or inline with ui.Icon(\"name\"). Bob drops names it does not know."),
 		form,
 		ui.Paragraph(ui.Plural(int64(len(matches)), "match", "matches")+"."),
 		body,

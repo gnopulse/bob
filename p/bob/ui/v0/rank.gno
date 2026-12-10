@@ -144,6 +144,18 @@ func Timeline(events ...Event) string {
 	return b.String() + "\n"
 }
 
+// Mark is a status written as an icon and words ("✓ signing"). Unlike the
+// Status chip, which is an image and shrinks in a narrow table cell, it
+// reads at any width: use it in tables.
+func Mark(k Kind, text string) string {
+	name, label := kindIcon(k.valid())
+	t := Text(oneLine(text))
+	if t == "" {
+		return IconLabel(name, label)
+	}
+	return IconLabel(name, label) + " " + t
+}
+
 func kindIcon(k Kind) (name, label string) {
 	switch k {
 	case Success:

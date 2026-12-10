@@ -29,7 +29,14 @@ type Stat struct {
 
 // String renders the stat as a card.
 func (s Stat) String() string {
-	var parts []string
+	return Frame(s.body())
+}
+
+// body is the stat without its frame.
+func (s Stat) body() string {
+	// Two lines: the value, then the label with its change. A third line
+	// for the change made a row of stats a full screen tall on a phone.
+	var top []string
 	label := ""
 	if s.Href != "" {
 		label = Link(s.Label, s.Href)
@@ -40,17 +47,9 @@ func (s Stat) String() string {
 		label = strings.TrimSpace(Icon(s.Icon) + " " + label)
 	}
 	if label != "" {
-		parts = append(parts, label)
+		top = append(top, label)
 	}
-	// A level-1 heading is the largest text gnoweb has, and gnoweb leaves
-	// level-1 headings out of the table of contents, so stat values do not
-	// clutter it.
-	v := Text(s.Value)
-	if v == "" {
-		v = "—"
-	}
-	parts = append(parts, "# "+v)
-	var foot []string
+	var change []string
 	if s.Delta != "" {
 		arrow := ""
 		switch s.Trend {
@@ -61,30 +60,40 @@ func (s Stat) String() string {
 		default:
 			arrow = IconLabel("arrow-right", "unchanged") + " "
 		}
-		foot = append(foot, arrow+Bold(s.Delta))
+		change = append(change, arrow+Bold(s.Delta))
 	}
 	if n := Text(s.Note); n != "" {
-		foot = append(foot, n)
+		change = append(change, n)
 	}
-	if len(foot) > 0 {
-		parts = append(parts, strings.Join(foot, " "))
+	if len(change) > 0 {
+		top = append(top, strings.Join(change, " "))
 	}
-	return Frame(parts...)
+	// A level-1 heading is the largest text gnoweb has, and gnoweb leaves
+	// level-1 headings out of the table of contents, so stat values do not
+	// clutter it.
+	v := Text(s.Value)
+	if v == "" {
+		v = "—"
+	}
+	// The value comes first and its label right under it, so on a phone,
+	// where the stats stack, each label sits with its own number.
+	out := "# " + v
+	if len(top) > 0 {
+		out += "\n\n" + strings.Join(top, " · ")
+	}
+	return out
 }
 
-// Stats lays stat cards out in a row: up to four per row, wrapping after.
+// Stats lays stat cards out in a row: three to a row, four as two by two.
+// On a phone gnoweb stacks the cards; each is two lines, the value with its
+// label under it, so a stack stays short.
 func Stats(stats ...Stat) string {
 	if len(stats) == 0 {
 		return ""
 	}
-	// gnoweb's content column fits three cards; four in a row wrap to 3 + 1,
-	// so four go 2 by 2.
-	per := len(stats)
-	switch {
-	case per == 4:
+	per := 3
+	if len(stats) == 4 {
 		per = 2
-	case per > 3:
-		per = 3
 	}
 	cells := make([]string, len(stats))
 	for i, s := range stats {

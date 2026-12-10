@@ -160,8 +160,8 @@ func Columns(cols ...string) string {
 	return b.String()
 }
 
-// Grid lays cells out in rows of perRow columns, padding the last row so
-// every cell has the same width. perRow is clamped to 1..6.
+// Grid lays cells out in rows of perRow columns. A short last row is not
+// padded, so its cells grow to fill it. perRow is clamped to 1..6.
 func Grid(perRow int, cells ...string) string {
 	if perRow < 1 {
 		perRow = 1
@@ -181,13 +181,13 @@ func Grid(perRow int, cells ...string) string {
 	}
 	var b strings.Builder
 	for i := 0; i < len(cells); i += perRow {
-		row := make([]string, perRow)
-		for j := 0; j < perRow; j++ {
-			if i+j < len(cells) {
-				row[j] = cells[i+j]
-			}
+		// The last row is not padded with empty cells: on a phone gnoweb
+		// stacks columns, and an empty one leaves a blank gap.
+		end := i + perRow
+		if end > len(cells) {
+			end = len(cells)
 		}
-		b.WriteString(Columns(row...))
+		b.WriteString(Columns(cells[i:end]...))
 	}
 	return b.String()
 }
@@ -224,6 +224,11 @@ type Card struct {
 
 // String renders the card.
 func (c Card) String() string {
+	return c.render(true)
+}
+
+// render draws the card, with or without its button.
+func (c Card) render(button bool) string {
 	var parts []string
 	href := sanitize.URL(c.Href)
 	label := strings.TrimSpace(Icon(c.Icon) + " " + Text(oneLine(c.Title)))
@@ -240,7 +245,7 @@ func (c Card) String() string {
 	if c.Footer != "" {
 		parts = append(parts, c.Footer)
 	}
-	if href != "" {
+	if href != "" && button {
 		action := c.Action
 		if strings.TrimSpace(action) == "" {
 			action = "Open"

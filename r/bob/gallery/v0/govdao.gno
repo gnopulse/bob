@@ -243,7 +243,7 @@ func govdaoExample(req ui.Request) (out string) {
 	if len(tierRows) > 0 {
 		out += ui.Section("How voting is weighted",
 			ui.Paragraph("Each member sits in a tier. A vote counts for the tier's power, and members invite others with their points."),
-			ui.Table{Columns: []ui.Column{{Title: "Tier"}, {Title: "Votes per member", Align: ui.Right}, {Title: "Invitation points", Align: ui.Right}}, Rows: tierRows}.String(),
+			ui.Table{Columns: []ui.Column{{Title: "Tier"}, {Title: "Votes each", Align: ui.Right}, {Title: "Invite points", Align: ui.Right}}, Rows: tierRows}.String(),
 			ui.Link("Members by tier, on the memberstore", "/r/gov/dao/memberstore/v0"),
 		)
 	}
@@ -340,10 +340,10 @@ func govValidators(set []pvals.Validator, power uint64) string {
 		addr := v.Address.String()
 		pts = append(pts, chart.Point{Label: ui.ShortAddress(addr), Value: float64(v.VotingPower)})
 		if i < 25 {
-			rows = append(rows, []string{strconv.Itoa(i + 1), ui.User(addr, ""), ui.Number(int64(v.VotingPower)), ui.Percent(float64(v.VotingPower)/float64(power), 1)})
+			rows = append(rows, []string{ui.User(addr, ""), ui.Number(int64(v.VotingPower)), ui.Percent(float64(v.VotingPower)/float64(power), 1)})
 		}
 	}
-	table := ui.Table{Columns: []ui.Column{{Title: "#"}, {Title: "Validator"}, {Title: "Power", Align: ui.Right}, {Title: "Share", Align: ui.Right}}, Rows: rows}.String()
+	table := ui.Table{Columns: []ui.Column{{Title: "Validator"}, {Title: "Power", Align: ui.Right}, {Title: "Share", Align: ui.Right}}, Rows: rows}.String()
 	if len(sorted) > 25 {
 		table += ui.Paragraph("Showing the 25 largest of " + strconv.Itoa(len(sorted)) + ".")
 	}

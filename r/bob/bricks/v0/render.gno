@@ -149,16 +149,15 @@ func supplyDonut() string {
 // holdersTable lists holders in the given order, from offset.
 func holdersTable(req ui.Request, sortBy string, desc bool, offset, count int) string {
 	var rows [][]string
-	rank := offset
 	add := func(a address) {
-		rank++
 		bal := Token.BalanceOf(a)
 		share := 0.0
 		if ts := TotalSupply(); ts > 0 {
 			share = float64(bal) / float64(ts)
 		}
+		// No rank column: the table sorts by address too, and three columns
+		// keep the identicon chips full size on a phone.
 		rows = append(rows, []string{
-			strconv.Itoa(rank),
 			holderLink(a.String()),
 			ui.Amount(bal, Decimals),
 			ui.Percent(share, 0),
@@ -176,7 +175,6 @@ func holdersTable(req ui.Request, sortBy string, desc bool, offset, count int) s
 	}
 	return ui.Table{
 		Columns: []ui.Column{
-			{Title: "#", Align: ui.Right},
 			{Title: "Holder", SortKey: "address"},
 			{Title: "Balance", Align: ui.Right, SortKey: "balance"},
 			{Title: "Share", Align: ui.Right},

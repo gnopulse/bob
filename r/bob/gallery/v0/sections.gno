@@ -279,9 +279,9 @@ func dataExamples() []example {
 				}
 				var rows [][]string
 				for _, r := range data {
-					st := ui.Status(ui.Success, r.status)
+					st := ui.Mark(ui.Success, r.status)
 					if r.status == "idle" {
-						st = ui.Status(ui.Note, r.status)
+						st = ui.Mark(ui.Note, r.status)
 					}
 					rows = append(rows, []string{ui.User(r.addr, r.name), ui.Number(r.bal), st})
 				}
@@ -359,13 +359,13 @@ func dataExamples() []example {
 			note:  "What a proposal or an upgrade would change, field by field, so a voter sees the effect before signing. Values are plain text.",
 			code: `ui.Changes(
 	ui.Change{Field: "Claim amount", Before: "100 BRICK", After: "150 BRICK"},
-	ui.Change{Field: "Pause guardian", After: "g1jg8m…sqf5"},
+	ui.Change{Field: "Pause guardian", After: "alice"},
 	ui.Change{Field: "Legacy faucet", Before: "on"},
 )`,
 			demo: func(ui.Request) string {
 				return ui.Changes(
 					ui.Change{Field: "Claim amount", Before: "100 BRICK", After: "150 BRICK"},
-					ui.Change{Field: "Pause guardian", After: "g1jg8m…sqf5"},
+					ui.Change{Field: "Pause guardian", After: "alice"},
 					ui.Change{Field: "Legacy faucet", Before: "on"},
 				)
 			},
@@ -428,15 +428,17 @@ func dataExamples() []example {
 		},
 		{
 			title: "Badges, pills and status",
-			note:  "A group of badges is drawn as one image, so they sit on one line.",
+			note:  "A group of badges is drawn as one image, so they sit on one line. Images shrink in a narrow table cell on a phone, so in tables use Mark, a status written as an icon and words.",
 			code: `ui.Badges(ui.B("Live", ui.Success), ui.B("Beta", ui.Info), ui.B("Paused", ui.Warning), ui.B("Failed", ui.Caution))
 ui.Badges(ui.BP("version", "v0.1.0", ui.Info), ui.BP("tests", "142 passing", ui.Success))
-ui.Status(ui.Success, "Validator online")`,
+ui.Status(ui.Success, "Validator online")
+ui.Mark(ui.Warning, "slow") // for table cells`,
 			demo: func(ui.Request) string {
 				return ui.Page(
 					ui.Badges(ui.B("Live", ui.Success), ui.B("Beta", ui.Info), ui.B("Paused", ui.Warning), ui.B("Failed", ui.Caution)),
 					ui.Badges(ui.BP("version", "v0.1.0", ui.Info), ui.BP("tests", "142 passing", ui.Success)),
 					ui.Status(ui.Success, "Validator online"),
+					ui.Paragraph(ui.Mark(ui.Warning, "slow")),
 				)
 			},
 		},

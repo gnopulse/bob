@@ -100,9 +100,14 @@ func home(req ui.Request) string {
 		to = len(shown)
 	}
 
-	var rows [][]string
+	// Records, not a table: a list reads well on a phone.
+	var recs []ui.Record
 	for _, n := range shown[from:to] {
-		rows = append(rows, []string{ui.User(n.by.String(), ""), ui.Text(n.text), ui.Ago(time.Now().Unix() - n.at)})
+		recs = append(recs, ui.Record{Summary: ui.ShortAddress(n.by.String()) + ": " + n.text, When: ui.Ago(time.Now().Unix() - n.at)})
+	}
+	list := ui.Records(recs...)
+	if list == "" {
+		list = ui.Paragraph("No notes yet. Be the first to sign.")
 	}
 	search := action.Form{Path: "", Fields: []action.Field{action.Input{Name: "q", Label: "Search notes", Value: q}}}.String()
 
@@ -118,11 +123,7 @@ func home(req ui.Request) string {
 		ui.Section("Last 7 days", chart.Bar("", perDay(7), chart.Options{Height: 160, Format: chart.Integer})),
 		ui.Section("Notes",
 			search,
-			ui.Table{
-				Columns: []ui.Column{{Title: "From"}, {Title: "Note"}, {Title: "When", Align: ui.Right}},
-				Rows:    rows,
-				Empty:   "No notes yet. Be the first to sign.",
-			}.String(),
+			list,
 			ui.Pager(page, pages, func(p int) string { return req.Path("", "q", q, "page", strconv.Itoa(p)) }),
 		),
 	)

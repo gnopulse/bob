@@ -43,8 +43,11 @@ func TestChanges(t *testing.T) {
 	)
 	has(t, "summary", out, `1 changed, 1 added, 1 removed\.`)
 	has(t, "row", out, "**Fee**")
-	has(t, "none", out, "*none*")
-	hasNot(t, "skipped", out, "| a |")
+	has(t, "changed", out, "**Fee**: `0.3%` → `0.25%`")
+	has(t, "added", out, "**Admin**: `g1abc` *\\(new\\)*")
+	has(t, "removed", out, "~~`on`~~ *\\(removed\\)*")
+	has(t, "same", out, "**Name**: `x` *\\(unchanged\\)*")
+	hasNot(t, "skipped", out, "`a`")
 	eq(t, "nothing", Changes(), "")
 }
 

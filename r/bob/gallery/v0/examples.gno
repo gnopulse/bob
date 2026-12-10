@@ -291,17 +291,21 @@ func statusExample(req ui.Request) string {
 	}
 	var rows [][]string
 	for _, v := range vals {
-		st := ui.Status(ui.Success, "signing")
+		// Text marks, not Status chips: chips are images and shrink in a
+		// narrow table on a phone.
+		st := ui.Mark(ui.Success, "signing")
 		if !v.ok {
-			st = ui.Status(ui.Caution, "missed 212 blocks")
+			st = ui.Mark(ui.Caution, "missed 212 blocks")
 		} else if v.up < 99 {
-			st = ui.Status(ui.Warning, "slow")
+			st = ui.Mark(ui.Warning, "slow")
 		}
 		up := "n/a"
 		if v.up > 0 {
 			up = ui.Decimal(v.up, 2) + "%"
 		}
-		rows = append(rows, []string{ui.User(v.addr, v.name), st, up, chart.Sparkline(v.trend, 0, 0)})
+		// Two columns, each an image over a line of text: images in a table
+		// shrink when text columns crowd them, and this fits a phone.
+		rows = append(rows, []string{ui.User(v.addr, v.name) + " " + st, up + " " + chart.Sparkline(v.trend, 0, 0)})
 	}
 	return ui.Page(
 		ui.Title("Network status", "A status page for a fictional chain, the kind a validator or an indexer could publish from its own realm."),
@@ -320,7 +324,7 @@ func statusExample(req ui.Request) string {
 			chart.Tracker("riverbank", riverbankDays(), chart.Options{}),
 		),
 		ui.Section("Validators",
-			ui.Table{Columns: []ui.Column{{Title: "Validator"}, {Title: "Status"}, {Title: "Uptime", Align: ui.Right}, {Title: "14 days"}}, Rows: rows}.String(),
+			ui.Table{Columns: []ui.Column{{Title: "Validator"}, {Title: "Uptime, 14 days"}}, Rows: rows}.String(),
 		),
 		ui.Section("Incidents", ui.Timeline(
 			ui.Event{Title: "hilltop offline", When: "today, 14:02", Text: "Investigating. No action needed from users.", Kind: ui.Caution},
@@ -370,7 +374,7 @@ func bountyExample(req ui.Request) string {
 		if who != "" {
 			body += ui.Text(who) + "\n\n"
 		}
-		return ui.Card{Title: title, Body: body + ui.Text(text), Href: req.With("bounty", title) + "#bounty", Action: "Open"}
+		return ui.Card{Title: title, Body: body + ui.Text(text), Href: req.With("bounty", title) + "#bounty"}
 	}
 	picked := ""
 	if b := req.Get("bounty"); b != "" {

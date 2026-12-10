@@ -129,7 +129,7 @@ func (p Profile) String() string {
 
 // ----- Changes -----
 
-// Change is one row of a Changes table: a setting before and after.
+// Change is one line of a Changes list: a setting before and after.
 type Change struct {
 	Field  string // text
 	Before string // text; empty means the field is new
@@ -138,41 +138,40 @@ type Change struct {
 
 // Changes shows what a proposal or an upgrade would change, field by field,
 // marked Added, Removed, Changed or Same, so a voter sees the effect before
-// signing. All values are plain text.
+// signing. All values are plain text. It is a list, not a table: values sit
+// in a card on a proposal, and a table there squeezed them on a phone.
 func Changes(changes ...Change) string {
-	var rows [][]string
+	var b strings.Builder
 	counts := map[string]int{}
 	for _, c := range changes {
-		f := strings.TrimSpace(c.Field)
+		f := strings.TrimSpace(oneLine(c.Field))
 		if f == "" {
 			continue
 		}
-		mark := "Changed"
-		kind := Warning
+		before, after := oneLine(c.Before), oneLine(c.After)
+		var mark, line string
+		var kind Kind
 		switch {
-		case c.Before == "" && c.After == "":
+		case before == "" && after == "":
 			continue
-		case c.Before == "":
+		case before == "":
 			mark, kind = "Added", Success
-		case c.After == "":
+			line = Code(after) + " " + Italic("(new)")
+		case after == "":
 			mark, kind = "Removed", Caution
-		case c.Before == c.After:
+			line = "~~" + Code(before) + "~~ " + Italic("(removed)")
+		case before == after:
 			mark, kind = "Same", Note
+			line = Code(after) + " " + Italic("(unchanged)")
+		default:
+			mark, kind = "Changed", Warning
+			line = Code(before) + " → " + Code(after)
 		}
 		counts[mark]++
-		before, after := Code(c.Before), Code(c.After)
-		if c.Before == "" {
-			before = Italic("none")
-		}
-		if c.After == "" {
-			after = Italic("none")
-		}
-		// A text label with an inline icon: an image badge would shrink in a
-		// narrow table on a phone.
 		name, _ := kindIcon(kind)
-		rows = append(rows, []string{Bold(f), before, after, IconLabel(name, strings.ToLower(mark)) + " " + mark})
+		b.WriteString("- " + IconLabel(name, mark) + " " + Bold(Text(f)) + ": " + line + "\n")
 	}
-	if len(rows) == 0 {
+	if b.Len() == 0 {
 		return ""
 	}
 	var sum []string
@@ -181,7 +180,7 @@ func Changes(changes ...Change) string {
 			sum = append(sum, strconv.Itoa(n)+" "+strings.ToLower(m))
 		}
 	}
-	out := Table{Columns: []Column{{Title: "Setting"}, {Title: "Now"}, {Title: "After"}, {Title: ""}}, Rows: rows}.String()
+	out := b.String() + "\n"
 	if len(sum) > 0 {
 		out = Paragraph(strings.Join(sum, ", ")+".") + out
 	}
@@ -359,8 +358,10 @@ func Board(lanes ...Lane) string {
 		if len(l.Cards) == 0 {
 			col += Italic("Nothing here") + "\n\n"
 		}
+		// Board cards link by their title only: a button on each made a
+		// lane twice as tall on a phone.
 		for _, c := range l.Cards {
-			col += c.String()
+			col += c.render(false)
 		}
 		cols[i] = col
 	}

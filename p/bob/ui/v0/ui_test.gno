@@ -102,7 +102,7 @@ func TestColumnsAndGrid(t *testing.T) {
 	eq(t, "Columns", Columns("a", "b"), "<gno-columns>\n\na\n\n<gno-columns-sep>\n\nb\n\n</gno-columns>\n\n")
 	eq(t, "Columns empty col", Columns("a", ""), "<gno-columns>\n\na\n\n<gno-columns-sep>\n\n&nbsp;\n\n</gno-columns>\n\n")
 	g := Grid(2, "a", "b", "c")
-	eq(t, "Grid", g, Columns("a", "b")+Columns("c", ""))
+	eq(t, "Grid", g, Columns("a", "b")+Columns("c"))
 	eq(t, "Grid 1", Grid(1, "a", "b"), "a\n\nb\n\n")
 	eq(t, "Grid none", Grid(3), "")
 }
@@ -203,7 +203,7 @@ func TestTabsBreadcrumbPager(t *testing.T) {
 
 func TestStat(t *testing.T) {
 	s := Stat{Label: "Holders", Value: "1,234", Icon: "users", Delta: "+12%", Trend: Up, Note: "this week"}.String()
-	eq(t, "Stat", s, "<gno-frame>\n\n<gno-icon name=\"users\" /> Holders\n\n# 1,234\n\n<gno-icon name=\"arrow-up-right\" label=\"up\" /> **\\+12%** this week\n\n</gno-frame>\n\n")
+	eq(t, "Stat", s, "<gno-frame>\n\n# 1,234\n\n<gno-icon name=\"users\" /> Holders · <gno-icon name=\"arrow-up-right\" label=\"up\" /> **\\+12%** this week\n\n</gno-frame>\n\n")
 	empty := Stat{Label: "X"}.String()
 	has(t, "Stat empty", empty, "# —")
 	row := Stats(Stat{Label: "a", Value: "1"}, Stat{Label: "b", Value: "2"})
