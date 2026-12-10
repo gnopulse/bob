@@ -8,7 +8,7 @@
 <title>Sign a gno.land call · Bob</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- Bump v= on every change to the files below, so browsers drop cached copies. -->
-<link rel="stylesheet" href="sign.css?v=2">
+<link rel="stylesheet" href="sign.css?v=3">
 </head>
 <body>
 <main id="app" hidden>
@@ -62,8 +62,8 @@
   </section>
 
   <section id="done" class="card ok" hidden>
-    <h1>Sent</h1>
-    <p>The transaction is in block <strong id="height"></strong>.</p>
+    <h1 id="done-title">Sent</h1>
+    <p id="done-text">The transaction is in block <strong id="height"></strong>.</p>
     <p class="mono" id="hash"></p>
     <div class="actions">
       <a id="back" class="button primary" rel="noopener noreferrer">Back to the realm</a>
@@ -76,7 +76,7 @@
   </footer>
 </main>
 <noscript><p class="card error">This page needs JavaScript to talk to your wallet.</p></noscript>
-<script src="core.js?v=2"></script>
-<script src="sign.js?v=2"></script>
+<script src="core.js?v=3"></script>
+<script src="sign.js?v=3"></script>
 </body>
 </html>

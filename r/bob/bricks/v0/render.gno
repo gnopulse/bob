@@ -12,6 +12,10 @@ import (
 
 const perPage = 20
 
+// activityPerPage shows every stored event on one page: 100 records render
+// in about 1.1 billion gas, under half of the 3 billion a page load may use.
+const activityPerPage = maxActivity
+
 // Render draws the BRICK pages. Routes: "" (home), "holders", "send",
 // "account", "activity" and "plain" (the same data without Bob).
 func Render(path string) string {
@@ -91,7 +95,7 @@ func home(req ui.Request) string {
 		ui.Section("How it works",
 			ui.Steps(
 				ui.Step{Title: "Install Adena", Text: "the gno.land wallet. The signing page adds this network to it for you."},
-				ui.Step{Title: "Hold a little GNOT", Text: "BRICK is free, but every transaction pays a small network fee in GNOT, and new data locks a small deposit."},
+				ui.Step{Title: "Hold some GNOT", Text: "BRICK is free, but every transaction pays a network fee in GNOT, and the chain locks a deposit for the data it stores: about 1.2 GNOT for your first claim and 0.3 GNOT for later ones. The deposit comes back when that data is deleted."},
 				ui.Step{Title: "Press Claim", Text: "the signing page shows the exact call and the fee, then hands it to Adena."},
 				ui.Step{Title: "Confirm in Adena, then reload", Text: "100 BRICK lands in your account within a block. Realm pages do not update by themselves."},
 			),
@@ -349,12 +353,12 @@ func rankOf(key string) int {
 
 func activityPage(req ui.Request) string {
 	total := activity.Size()
-	pages := (total + perPage - 1) / perPage
+	pages := (total + activityPerPage - 1) / activityPerPage
 	if pages < 1 {
 		pages = 1
 	}
 	page := req.Int("page", 1, 1, pages)
-	evs := latest((page-1)*perPage, perPage, nil)
+	evs := latest((page-1)*activityPerPage, activityPerPage, nil)
 	return ui.Page(
 		nav(req, "activity"),
 		ui.Title("Activity", "The latest "+ui.Plural(int64(total), "claim or transfer", "claims and transfers")+", newest first."),
@@ -384,13 +388,13 @@ func eventsTable(evs []Event, empty string) string {
 			Summary: ui.ShortAddress(to) + " claimed " + amount,
 			Kind:    ui.Success,
 			When:    ui.Ago(now - e.Time),
-			Fields:  []string{"Type", "Claim from the faucet", "To", holderLink(to), "Amount", ui.Text(amount)},
+			Fields:  []string{"Type", "Claim from the faucet", "To", holderTextLink(to), "Amount", ui.Text(amount)},
 		}
 		if e.Kind == "transfer" {
 			from := e.From.String()
 			r.Summary = ui.ShortAddress(from) + " sent " + amount + " to " + ui.ShortAddress(to)
 			r.Kind = ui.Info
-			r.Fields = []string{"Type", "Transfer", "From", holderLink(from), "To", holderLink(to), "Amount", ui.Text(amount)}
+			r.Fields = []string{"Type", "Transfer", "From", holderTextLink(from), "To", holderTextLink(to), "Amount", ui.Text(amount)}
 		}
 		if e.Height > 0 {
 			r.Fields = append(r.Fields, "Block", ui.Number(e.Height))

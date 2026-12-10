@@ -155,6 +155,31 @@
     return again.data.address;
   }
 
+  // sequence is the account's transaction count, or -1 when unknown.
+  async function sequence(address) {
+    try {
+      const acct = JSON.parse(await abci(`auth/accounts/${address}`));
+      return Number((acct && acct.BaseAccount && acct.BaseAccount.sequence) || 0);
+    } catch {
+      return -1;
+    }
+  }
+
+  // watchSequence resolves once the account's sequence passes start. Adena
+  // does not always answer DoContract (seen on a local chain), and the chain
+  // is the record of whether the visitor's transaction went out.
+  function watchSequence(address, start, stop) {
+    return new Promise((resolve) => {
+      const tick = async () => {
+        if (stop.done) return;
+        const now = await sequence(address);
+        if (start >= 0 && now > start) resolve();
+        else setTimeout(tick, 2000);
+      };
+      setTimeout(tick, 2000);
+    });
+  }
+
   async function balanceWarning(address) {
     try {
       const raw = await abci(`bank/balances/${address}`);
@@ -203,6 +228,7 @@
     state.busy = true;
     $("sign").disabled = true;
     const c = state.call;
+    const stop = { done: false };
     try {
       const a = adena();
       // The account or network may have changed since connecting.
@@ -217,7 +243,9 @@
         return;
       }
       status("Waiting for you to confirm in Adena…");
-      const res = await a.DoContract({
+      const start = await sequence(address);
+      const seen = watchSequence(address, start, stop).then(() => "seen");
+      const reply = a.DoContract({
         messages: [{
           type: "/vm.m_call",
           value: { caller: address, send: c.send, max_deposit: "", pkg_path: c.pkg, func: c.func, args: c.args.map((x) => x.value) },
@@ -226,6 +254,11 @@
         gasWanted: c.gas,
         memo: "",
       });
+      const res = await Promise.race([reply, seen]);
+      if (res === "seen") {
+        sentUnconfirmed();
+        return;
+      }
       if (!res || res.status !== "success") {
         throw new Error(refused(res) ? "You declined the transaction. Nothing was sent." : (res && res.message) || "The transaction failed.");
       }
@@ -235,6 +268,7 @@
       status(e.message, "bad");
       $("sign").disabled = false;
     } finally {
+      stop.done = true;
       state.busy = false;
     }
   }
@@ -250,6 +284,15 @@
       show($("explorer"));
     }
     show($("done"));
+  }
+
+  // sentUnconfirmed is shown when the account sent a transaction but Adena
+  // gave no result. The chain charges fees for failed calls too, so this
+  // does not claim success.
+  function sentUnconfirmed() {
+    done("", "");
+    $("done-title").textContent = "Transaction sent";
+    $("done-text").textContent = "Your account sent a transaction, but Adena did not report the result. Open the realm page to see whether it worked.";
   }
 
   function editGas() {
