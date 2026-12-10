@@ -48,7 +48,7 @@ gnoweb pages cannot talk to a wallet. A Bob sign button is a link to the signing
 3. It reads the chain's gas price and shows the fee, and that a storage deposit may apply.
 4. Only when the visitor presses Connect and then Sign does it call Adena. Nothing is ever sent on page load.
 
-The page only signs for the chains in its built-in table (gnoland-1, onyx-1 and a local gnodev), so a link cannot point a wallet at an RPC endpoint of its choosing. It refuses to run inside a frame and loads nothing from other sites.
+The page only signs for the chains in its built-in table (gnoland-1, onyx-1 and a local gnodev), so a link cannot point a wallet at an RPC endpoint of its choosing. A chain can list spare RPC nodes in that table: the page reads from the main node while it is current and switches to a spare when it is down or behind (onyx-1 has one). Your wallet still broadcasts through its own node. The page refuses to run inside a frame and loads nothing from other sites.
 
 Realms built with Bob keep the signing page address in a variable their owner can change with `SetSigner`, so the page can move hosts without a redeploy.
 
