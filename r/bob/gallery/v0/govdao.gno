@@ -4,18 +4,20 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/p/bob/action/v0"
 	"gno.land/p/bob/chart/v0"
 	"gno.land/p/bob/ui/v0"
 	pvals "gno.land/p/sys/validators/v0"
 	"gno.land/r/gov/dao"
+	"gno.land/r/sys/users"
 	valset "gno.land/r/sys/validators/v0"
 )
 
-// The GovDAO example reads the real GovDAO and validator set of the chain
-// this realm runs on. Nothing on it is made up. GovDAO keeps vote tallies
-// and results inside its implementation, out of reach of another realm's
-// Render, so those link to GovDAO's own page.
+// The GovDAO example reads the real GovDAO, user names and validator set of
+// the chain this realm runs on. Nothing on it is made up. GovDAO's own page
+// already lists proposals with their status, so this one adds what it does
+// not show: what each proposal did to the validator set, beside the set as
+// it is now. Tallies, results and members stay inside GovDAO, out of reach
+// of another realm's Render, so those are links.
 
 const govPerPage = 5
 
@@ -66,11 +68,91 @@ func proposalKind(realm string) (string, ui.Kind) {
 	return "Other", ui.Note
 }
 
-func govVote(id int, option string) action.Call {
-	return action.Call{Pkg: "gno.land/r/gov/dao", Func: "MustVoteOnProposalSimple", Args: []action.Arg{action.A("pid", strconv.Itoa(id)), action.A("option", option)}, Signer: signer}
+func govPageURL(id int) string { return "/r/gov/dao:" + strconv.Itoa(id) }
+
+// govName is a GovDAO member's registered name, or the short address.
+func govName(addr address) string {
+	if u := users.ResolveAddress(addr); u != nil && u.Name() != "" {
+		return "@" + u.Name()
+	}
+	return ui.ShortAddress(addr.String())
 }
 
-func govPageURL(id int) string { return "/r/gov/dao:" + strconv.Itoa(id) }
+// valUpdate is one line of a proposal's "## Validator Updates" list, the
+// format r/sys/validators writes into the description.
+type valUpdate struct {
+	addr   address
+	remove bool
+	power  string
+}
+
+func validatorUpdates(desc string) []valUpdate {
+	i := strings.Index(desc, "## Validator Updates")
+	if i < 0 {
+		return nil
+	}
+	var out []valUpdate
+	for _, line := range strings.Split(desc[i:], "\n")[1:] {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "#") {
+			break
+		}
+		if !strings.HasPrefix(line, "- ") {
+			continue
+		}
+		addr, change, ok := strings.Cut(line[2:], ": ")
+		if !ok || !address(addr).IsValid() {
+			continue
+		}
+		u := valUpdate{addr: address(addr)}
+		switch {
+		case change == "remove":
+			u.remove = true
+		case strings.HasPrefix(change, "add (power ") && strings.HasSuffix(change, ")"):
+			u.power = strings.TrimSuffix(strings.TrimPrefix(change, "add (power "), ")")
+		default:
+			continue
+		}
+		out = append(out, u)
+		if len(out) == 50 {
+			break
+		}
+	}
+	return out
+}
+
+func updatesTable(ups []valUpdate) string {
+	var cs []ui.Change
+	for _, u := range ups {
+		c := ui.Change{Field: govName(u.addr)}
+		if u.remove {
+			c.Before = "in the set"
+		} else {
+			c.After = "power " + u.power
+		}
+		cs = append(cs, c)
+	}
+	return ui.Changes(cs...)
+}
+
+func updatesSummary(ups []valUpdate) string {
+	add, rm := 0, 0
+	for _, u := range ups {
+		if u.remove {
+			rm++
+		} else {
+			add++
+		}
+	}
+	var parts []string
+	if add > 0 {
+		parts = append(parts, strconv.Itoa(add)+" added or set")
+	}
+	if rm > 0 {
+		parts = append(parts, strconv.Itoa(rm)+" removed")
+	}
+	return strings.Join(parts, ", ")
+}
 
 func govdaoExample(req ui.Request) string {
 	n := proposalCount()
@@ -80,21 +162,49 @@ func govdaoExample(req ui.Request) string {
 		power += v.VotingPower
 	}
 
+	// One pass over the newest proposals for the totals.
+	kinds := map[string]int{}
+	var kindOrder []string
+	authors := map[address]bool{}
+	valChanges := 0
+	for id := n - 1; id >= 0 && id >= n-300; id-- {
+		p, err := dao.GetProposal(dao.ProposalID(id))
+		if err != nil {
+			continue
+		}
+		ups := validatorUpdates(p.Description())
+		kind, _ := proposalKind(p.ExecutorCreationRealm())
+		if len(ups) > 0 {
+			kind = "Validators"
+		}
+		if kinds[kind] == 0 {
+			kindOrder = append(kindOrder, kind)
+		}
+		kinds[kind]++
+		authors[p.Author()] = true
+		valChanges += len(ups)
+	}
+
 	out := ui.Page(
 		ui.Title("GovDAO, live", "The real GovDAO and validator set of this chain, read by this realm's Render as you load the page. Nothing here is made up."),
-		ui.FoldedAlert(ui.Note, "What a realm can and cannot read", "Proposal titles, authors and descriptions are public reads. Vote tallies and results are kept inside GovDAO's implementation, so each proposal links to "+ui.Link("GovDAO's own page", "/r/gov/dao")+" for its vote."),
+		ui.FoldedAlert(ui.Note, "What this page adds, and what stays on GovDAO's page", "GovDAO's own page lists every proposal with its status. This page reads the same proposals and shows what they did to the validator set, beside the set as it is now. Vote tallies, results and members are kept inside GovDAO, out of reach of another realm, so those link to "+ui.Link("GovDAO", "/r/gov/dao")+" and its "+ui.Link("memberstore", "/r/gov/dao/memberstore/v0")+"."),
 		ui.Stats(
 			ui.Stat{Label: "Proposals", Icon: "document", Value: ui.Number(int64(n)), Note: "since genesis"},
-			ui.Stat{Label: "Validators", Icon: "shield", Value: ui.Number(int64(len(set)))},
-			ui.Stat{Label: "Voting power", Icon: "chart-bar", Value: ui.Number(int64(power)), Note: "in total"},
+			ui.Stat{Label: "Authors", Icon: "users", Value: ui.Number(int64(len(authors)))},
+			ui.Stat{Label: "Validator changes", Icon: "shield", Value: ui.Number(int64(valChanges)), Note: "made by proposals"},
+			ui.Stat{Label: "Validators now", Icon: "chart-bar", Value: ui.Number(int64(len(set))), Note: ui.Number(int64(power)) + " voting power"},
 		),
 	)
 	if n == 0 {
 		out += ui.Empty("document", "No GovDAO proposals on this chain yet", "On a local chain GovDAO starts empty. On onyx-1 or gnoland-1 this page lists the real proposals.", ui.Button("Open GovDAO", "/r/gov/dao", ui.Outline))
-	} else {
-		out += govProposals(req, n)
+		return out + govValidators(set, power)
 	}
-	return out + govValidators(set, power)
+	var pts []chart.Point
+	for _, k := range kindOrder {
+		pts = append(pts, chart.Point{Label: k, Value: float64(kinds[k])})
+	}
+	out += ui.Section("What the proposals were about", chart.Segments("", pts, chart.Options{}))
+	return out + govProposals(req, n) + govValidators(set, power)
 }
 
 func govProposals(req ui.Request, n int) string {
@@ -107,20 +217,27 @@ func govProposals(req ui.Request, n int) string {
 		id := n - 1
 		p := dao.MustGetProposal(dao.ProposalID(id))
 		kind, k := proposalKind(p.ExecutorCreationRealm())
-		b.WriteString(ui.Section("Latest proposal", ui.Proposal{
+		ups := validatorUpdates(p.Description())
+		if len(ups) > 0 {
+			kind, k = "Validators", ui.Warning
+		}
+		card := ui.Proposal{
 			ID:     strconv.Itoa(id),
 			Title:  p.Title(),
 			Status: kind,
 			Kind:   k,
-			By:     ui.ShortAddress(p.Author().String()),
+			By:     govName(p.Author()),
 			Text:   firstParagraph(p.Description(), 400),
 			Actions: []string{ui.Buttons(
-				action.SignButton("Vote yes", govVote(id, "YES"), ui.Variant(ui.Success)),
-				action.SignButton("Vote no", govVote(id, "NO"), ui.Variant(ui.Caution)),
-				action.SignButton("Abstain", govVote(id, "ABSTAIN"), ui.Outline),
-				ui.Button("See the vote", govPageURL(id), ui.Outline),
+				ui.Button("Status and vote", govPageURL(id)),
+				ui.Button("Who voted", govPageURL(id)+"/votes", ui.Outline),
 			)},
-		}.String(), ui.Paragraph("Only GovDAO members can vote; for anyone else the transaction fails, and gnoweb's page shows the result.")))
+		}
+		if len(ups) > 0 {
+			card.Details = updatesTable(ups)
+			card.DetailsTitle = "Validator changes: " + updatesSummary(ups)
+		}
+		b.WriteString(ui.Section("Latest proposal", card.String()))
 		top--
 	}
 
@@ -131,15 +248,22 @@ func govProposals(req ui.Request, n int) string {
 			continue
 		}
 		kind, k := proposalKind(p.ExecutorCreationRealm())
+		fields := []string{"Author", govName(p.Author()), "Built by", ui.Code(p.ExecutorCreationRealm())}
+		links := ui.Paragraph(firstParagraph(p.Description(), 600))
+		if ups := validatorUpdates(p.Description()); len(ups) > 0 {
+			kind, k = "Validators", ui.Warning
+			fields = append(fields, "Validator changes", ui.Text(updatesSummary(ups)))
+			links += updatesTable(ups)
+		}
 		recs = append(recs, ui.Record{
 			Summary: "#" + strconv.Itoa(id) + " " + p.Title(),
 			When:    kind,
 			Kind:    k,
-			Fields:  []string{"Author", ui.User(p.Author().String(), ""), "Built by", ui.Code(p.ExecutorCreationRealm())},
-			Links:   ui.Paragraph(firstParagraph(p.Description(), 600)) + ui.Link("Votes and result on GovDAO", govPageURL(id)),
+			Fields:  fields,
+			Links:   links + ui.Link("Status and votes on GovDAO", govPageURL(id)),
 		})
 	}
-	b.WriteString(ui.Section("Proposals",
+	b.WriteString(ui.Section("Earlier proposals",
 		ui.Records(recs...),
 		ui.Pager(page, pages, func(p int) string { return req.Path("examples/govdao", "page", strconv.Itoa(p)) }),
 	))

@@ -77,9 +77,14 @@ func Stats(stats ...Stat) string {
 	if len(stats) == 0 {
 		return ""
 	}
+	// gnoweb's content column fits three cards; four in a row wrap to 3 + 1,
+	// so four go 2 by 2.
 	per := len(stats)
-	if per > 4 {
-		per = 4
+	switch {
+	case per == 4:
+		per = 2
+	case per > 3:
+		per = 3
 	}
 	cells := make([]string, len(stats))
 	for i, s := range stats {
