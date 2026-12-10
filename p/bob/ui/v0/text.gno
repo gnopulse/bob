@@ -276,19 +276,20 @@ func inner(md string) string {
 	}
 	lines := strings.Split(md, "\n")
 	depth := make([]int, len(containerTags))
-	inFence := ""
+	fence := "" // the open fence's run of backticks or tildes, if any
 	for i, l := range lines {
 		t := strings.ToLower(strings.TrimLeft(l, " "))
 		// Lines inside a fenced code block are text to goldmark, so they
-		// neither open nor close anything.
-		if inFence != "" {
-			if strings.HasPrefix(t, inFence) {
-				inFence = ""
+		// neither open nor close anything. A fence closes only on a line of
+		// at least as many of the same character and nothing else.
+		if fence != "" {
+			if run := fenceRun(t); run != "" && run[0] == fence[0] && len(run) >= len(fence) && strings.TrimSpace(t[len(run):]) == "" {
+				fence = ""
 			}
 			continue
 		}
-		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			inFence = t[:3]
+		if run := fenceRun(t); run != "" && !(run[0] == '`' && strings.Contains(t[len(run):], "`")) {
+			fence = run
 			continue
 		}
 		if !strings.HasPrefix(t, "<gno-") && !strings.HasPrefix(t, "</gno-") {
@@ -316,8 +317,8 @@ func inner(md string) string {
 		}
 	}
 	out := strings.Join(lines, "\n")
-	if inFence != "" {
-		out = strings.TrimRight(out, "\n") + "\n" + inFence + "\n\n"
+	if fence != "" {
+		out = strings.TrimRight(out, "\n") + "\n" + fence + "\n\n"
 	}
 	for k := len(containerTags) - 1; k >= 0; k-- {
 		for ; depth[k] > 0; depth[k]-- {
@@ -325,6 +326,22 @@ func inner(md string) string {
 		}
 	}
 	return out
+}
+
+// fenceRun returns the run of three or more backticks or tildes that
+// starts t, or "" when t does not start a code fence.
+func fenceRun(t string) string {
+	if len(t) < 3 || (t[0] != '`' && t[0] != '~') {
+		return ""
+	}
+	n := 0
+	for n < len(t) && t[n] == t[0] {
+		n++
+	}
+	if n < 3 {
+		return ""
+	}
+	return t[:n]
 }
 
 // tagLine reports whether the lowercased line t starts with the tag prefix

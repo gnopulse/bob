@@ -132,7 +132,11 @@ func (d *Doc) Text(x, y float64, s string, size float64, anchor Anchor, fill str
 	if s == "" {
 		return d
 	}
-	if anchor == "" {
+	switch anchor {
+	case Start, Middle, End:
+	default:
+		// Anchor is a string type, so refuse anything but the three values
+		// rather than write it into the attribute.
 		anchor = Start
 	}
 	d.body.WriteString(`<text x="` + N(x) + `" y="` + N(y) + `" font-size="` + N(size) + `" text-anchor="` + string(anchor) + `" fill="` + Attr(fill) + `"`)

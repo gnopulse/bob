@@ -48,7 +48,8 @@
       if (q.getAll(k).length > 1) return { error: `The link sets "${k}" more than once.` };
     }
     const chain = q.get("chain") || "";
-    const net = NETWORKS[chain];
+    // Own properties only: "__proto__" or "toString" must not pass as a chain.
+    const net = Object.prototype.hasOwnProperty.call(NETWORKS, chain) ? NETWORKS[chain] : undefined;
     if (!net) return { error: chain ? `Unknown chain "${chain}". This page signs for ${Object.keys(NETWORKS).join(", ")} only.` : "The link names no chain." };
     const pkg = q.get("pkg") || "";
     if (!validPkg(pkg)) return { error: "The link's realm path is not a valid gno.land/r/ path." };
@@ -103,9 +104,17 @@
   // checkType warns when a value cannot parse as the parameter's type, so
   // the visitor sees it before paying for a call that will fail.
   function checkType(type, v) {
-    if (/^u?int(8|16|32|64)?$/.test(type)) {
-      if (!/^-?[0-9]+$/.test(v)) return `Not a whole number, but ${type} expects one.`;
-      if (type.startsWith("u") && v.startsWith("-")) return `${type} cannot be negative.`;
+    const int = /^(u?)int(8|16|32|64)?$/.exec(type);
+    if (int) {
+      if (!/^-?[0-9]+$/.test(v) || v.length > 40) return `Not a whole number, but ${type} expects one.`;
+      const unsigned = int[1] === "u";
+      if (unsigned && v.startsWith("-")) return `${type} cannot be negative.`;
+      // int and uint are 64 bits in gno.
+      const bits = BigInt(int[2] || 64);
+      const n = BigInt(v);
+      const lo = unsigned ? 0n : -(1n << (bits - 1n));
+      const hi = unsigned ? (1n << bits) - 1n : (1n << (bits - 1n)) - 1n;
+      if (n < lo || n > hi) return `Out of range for ${type} (${lo} to ${hi}).`;
       return "";
     }
     if (type === "bool") return v === "true" || v === "false" ? "" : "bool expects true or false.";

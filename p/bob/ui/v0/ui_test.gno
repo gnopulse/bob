@@ -141,6 +141,19 @@ func TestContainersStayBalanced(t *testing.T) {
 	// An unclosed fence is closed before the frame closes.
 	uf := Frame("```\ncode")
 	has(t, "unclosed fence", uf, "code\n```\n\n</gno-frame>")
+	// A longer fence is closed with as many characters; a shorter run
+	// inside it does not close it.
+	lf := Frame("````\n```\n</gno-frame>")
+	has(t, "long fence", lf, "````\n```\n</gno-frame>\n````\n\n</gno-frame>")
+	// A tilde run does not close a backtick fence.
+	mix := Frame("```\n~~~\n</gno-frame>")
+	has(t, "mixed fence", mix, "~~~\n</gno-frame>\n```\n\n</gno-frame>")
+	// Text after a run means the line does not close the fence.
+	tail := Frame("```\n``` not a close\n</gno-frame>")
+	has(t, "fence tail", tail, "``` not a close\n</gno-frame>\n```\n\n</gno-frame>")
+	// Markdown keeps its formatting and its containment.
+	eq(t, "Markdown", Markdown(Bold("a")+" "+Link("b", "/r/x")), "**a** [b](/r/x)\n\n")
+	has(t, "Markdown contained", Markdown("```\nx"), "x\n```\n\n")
 }
 
 func TestHeroAndFooter(t *testing.T) {

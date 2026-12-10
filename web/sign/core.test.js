@@ -19,6 +19,9 @@ test("parses a link from p/bob/action", () => {
 test("refuses links it does not fully understand", () => {
   const bad = {
     "unknown chain": base.replace("onyx-1", "evil-1"),
+    "inherited name __proto__": base.replace("onyx-1", "__proto__"),
+    "inherited name toString": base.replace("onyx-1", "toString"),
+    "inherited name constructor": base.replace("onyx-1", "constructor"),
     "no chain": base.replace("chain=onyx-1&", ""),
     "p package": base.replace("%2Fr%2F", "%2Fp%2F"),
     "path traversal": base.replace("bricks", "..%2Fx"),
@@ -86,4 +89,18 @@ test("formats coins", () => {
   assert.equal(S.formatCoins("1500000ugnot"), "1.5 GNOT");
   assert.equal(S.formatCoins("1234000000ugnot,5foo"), "1,234 GNOT + 5 foo");
   assert.equal(S.ugnotIn("5ugnot,7foo,3ugnot"), 8n);
+});
+
+test("checks integer ranges", () => {
+  assert.equal(S.checkType("uint8", "255"), "");
+  assert.match(S.checkType("uint8", "256"), /Out of range/);
+  assert.equal(S.checkType("int8", "-128"), "");
+  assert.match(S.checkType("int8", "-129"), /Out of range/);
+  assert.equal(S.checkType("int64", "9223372036854775807"), "");
+  assert.match(S.checkType("int64", "9223372036854775808"), /Out of range/);
+  assert.match(S.checkType("int", "9223372036854775808"), /Out of range/);
+  assert.equal(S.checkType("uint64", "18446744073709551615"), "");
+  assert.match(S.checkType("uint", "18446744073709551616"), /Out of range/);
+  assert.match(S.checkType("uint", "-1"), /negative/);
+  assert.match(S.checkType("int", "1".repeat(50)), /whole number/);
 });

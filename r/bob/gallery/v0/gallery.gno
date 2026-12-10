@@ -133,10 +133,11 @@ func home(req ui.Request) string {
 	return ui.Page(
 		nav(req, ""),
 		ui.Hero("Bob builds realm pages",
-			"A UI kit for gno.land. Stat cards, charts, tables, leaderboards and buttons that open a wallet, all drawn by your realm's Render, with nothing to host.",
-			ui.Button("See the examples", req.Path("examples")),
+			"A UI kit for gno.land. Stat cards, charts, tables, leaderboards and buttons that open a wallet, all drawn by your realm's Render. No frontend to host: wallet signing goes through one small static page.",
+			ui.Button("Try the demo app", bricksURL("")),
+			ui.Button("Build your first page", req.Path("start"), ui.Outline),
+			ui.Button("See the examples", req.Path("examples"), ui.Outline),
 			ui.Button("Open the playground", req.Path("playground"), ui.Outline),
-			ui.Button("Get started", req.Path("start"), ui.Outline),
 		),
 		ui.Section("This is a realm page",
 			ui.Paragraph("Everything below is markdown returned by this realm's Render and drawn by gnoweb. No scripts, no server, no build step."),
@@ -152,7 +153,7 @@ func home(req ui.Request) string {
 		),
 		ui.Section("What is in the kit", ui.Cards(3, kit...)),
 		ui.Section("Try it live",
-			ui.Paragraph(ui.Link("BRICK", bricksURL(""))+" is a free test token whose whole page is built with Bob. Claim some: the button opens a page that checks the call against the chain and hands it to Adena."),
+			ui.Markdown(ui.Link("BRICK", bricksURL(""))+" is a free test token whose whole page is built with Bob. Claim some: the button opens a page that checks the call against the chain and hands it to Adena. You need a little GNOT on the same network for the fee."),
 			ui.Buttons(action.SignButton("Claim 100 BRICK", demoCall("Claim")), ui.Button("Open BRICK", bricksURL(""), ui.Outline)),
 		),
 		ui.Section("Safe by default",
@@ -177,7 +178,7 @@ func showcase() string {
 	) + ui.Columns(
 		chart.Line("Transfers per day", days, []chart.Series{{Name: "Transfers", Values: []float64{180, 210, 196, 260, 244, 281, 312}}}, chart.Options{Area: true, Width: 440, Height: 220}),
 		chart.Gauge("Rewards paid this week", 4200, 5000, 0, chart.Options{Width: 300, Height: 170, Suffix: " ACRN"}),
-	) + ui.Leaderboard(1,
+	) + ui.Leaderboard(
 		ui.Entry{Addr: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", Name: "treasury", Value: "412,000 ACRN", Score: 412000},
 		ui.Entry{Addr: "g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj", Name: "alice", Value: "238,500 ACRN", Score: 238500},
 		ui.Entry{Addr: "g1manfred47kzduec920z88wfr64ylksmdcedlf5", Value: "120,400 ACRN", Score: 120400},
@@ -191,7 +192,7 @@ const showcaseCode = `ui.Stats(
 ) + ui.Columns(
 	chart.Line("Transfers per day", days, []chart.Series{{Name: "Transfers", Values: perDay}}, chart.Options{Area: true}),
 	chart.Gauge("Rewards paid this week", 4200, 5000, 0, chart.Options{Suffix: " ACRN"}),
-) + ui.Leaderboard(1,
+) + ui.Leaderboard(
 	ui.Entry{Addr: treasury, Name: "treasury", Value: "412,000 ACRN", Score: 412000},
 	ui.Entry{Addr: alice, Name: "alice", Value: "238,500 ACRN", Score: 238500},
 	ui.Entry{Addr: carol, Value: "120,400 ACRN", Score: 120400},

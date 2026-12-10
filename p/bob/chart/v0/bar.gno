@@ -26,16 +26,16 @@ func Bars(title string, labels []string, series []Series, o Options) string {
 	if len(labels) == 0 || len(series) == 0 {
 		return empty(title, w, h)
 	}
-	o.Colors = seriesColors(series, o.Colors)
-	max := o.MaxPoints
-	if max <= 0 {
-		max = 60
+	if len(series) > maxSeries {
+		series = series[:maxSeries]
 	}
+	o.Colors = seriesColors(series, o.Colors)
 	vals := make([][]float64, len(series))
 	for i, s := range series {
 		vals[i] = padTo(s.Values, len(labels))
 	}
-	labels, vals = downsample(cleanLabels(labels), vals, max)
+	total := len(labels)
+	labels, vals = downsample(cleanLabels(labels), vals, o.limit(60, 200), o.Sum)
 	n := len(labels)
 
 	// Value range: per bar for grouped, per stack for stacked.
@@ -133,7 +133,7 @@ func Bars(title string, labels []string, series []Series, o Options) string {
 		}
 	}
 	xLabels(p, labels, centers, slot)
-	return p.d.Image(barsAlt(title, labels, vals, series, o))
+	return p.d.Image(barsAlt(title, labels, vals, series, o) + bucketNote(total, len(labels), o))
 }
 
 // valueAt inverts y: the value drawn at a y position.

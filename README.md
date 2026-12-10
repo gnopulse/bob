@@ -1,6 +1,6 @@
 # Bob
 
-Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and buttons that open a wallet, all drawn by your realm's `Render` and shown by gnoweb. There is nothing to host and nothing to install.
+Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and buttons that open a wallet, all drawn by your realm's `Render` and shown by gnoweb. Realm pages need no frontend of their own; the only hosted piece is a small static signing page for wallet calls.
 
 ```go
 import (
@@ -28,6 +28,7 @@ func Render(path string) string {
 | Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, three whole example pages (a token dashboard, a DAO, a network status page), an icon browser, and a playground. |
 | Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, whose whole page is built with Bob. |
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
+| Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
 
 ## How signing works
 

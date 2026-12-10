@@ -65,6 +65,24 @@ func Render(path string) string {
 			},
 		},
 		{
+			title: "A whole realm to copy",
+			note:  "The repository has a complete small realm built with Bob: a guestbook with stat cards, a chart, a searchable paged table, an empty state, a form with validation, and a sign button with a review of the call. Copy the folder, rename it, and change the pages.",
+			code: `// r/bob/dev/starter/v0/starter.gno (excerpt)
+func Render(path string) string {
+	req := ui.ParseRequest(ui.RealmURL(pkgPath), path)
+	switch req.Route {
+	case "":
+		return home(req)   // stats, chart, search form, table, pager
+	case "sign":
+		return signPage(req) // form, validation, action.Review
+	}
+	return ui.Page(nav(req), ui.Empty("search", "Page not found", "", ui.Button("Back", req.Path(""))))
+}`,
+			demo: func(ui.Request) string {
+				return ui.Buttons(ui.Button("Open the starter on GitHub", "https://github.com/gnopulse/bob/tree/main/r/bob/dev/starter/v0"))
+			},
+		},
+		{
 			title: "Routes and query parameters",
 			note:  "ui.ParseRequest splits Render's path into a route and query values, and builds links back to your realm. Forms submit to the same place.",
 			code: `func Render(path string) string {
@@ -260,15 +278,15 @@ func dataExamples() []example {
 		},
 		{
 			title: "Leaderboard",
-			note:  "Medals for the top three, identicons for addresses, and a bar against the leader. Pass a later start rank for page two.",
-			code: `ui.Leaderboard(1,
+			note:  "Medals for the top three, identicons for addresses, and a bar against the leader. For page two and beyond, LeaderboardPage takes the first rank and the overall leader's score.",
+			code: `ui.Leaderboard(
 	ui.Entry{Addr: "g1jg8m…sqf5", Name: "alice", Value: "1,204 BRICK", Score: 1204},
 	ui.Entry{Addr: "g1us84…njlj", Value: "880 BRICK", Score: 880},
 	ui.Entry{Name: "carol", Value: "312 BRICK", Score: 312},
 	ui.Entry{Name: "dave", Value: "95 BRICK", Score: 95},
 )`,
 			demo: func(ui.Request) string {
-				return ui.Leaderboard(1,
+				return ui.Leaderboard(
 					ui.Entry{Addr: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", Name: "alice", Value: "1,204 BRICK", Score: 1204},
 					ui.Entry{Addr: "g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj", Value: "880 BRICK", Score: 880},
 					ui.Entry{Name: "carol", Value: "312 BRICK", Score: 312},
@@ -479,7 +497,7 @@ action.Review("Send 2.5 BRICK", c)`,
 ui.CodeBlock("bash", c.Command("mykey"))`,
 			demo: func(ui.Request) string {
 				c := demoCall("Claim")
-				return ui.Paragraph(action.HelpLink("Open the Claim function page", c)) + ui.CodeBlock("bash", c.Command("mykey"))
+				return ui.Markdown(action.HelpLink("Open the Claim function page", c)) + ui.CodeBlock("bash", c.Command("mykey"))
 			},
 		},
 	}
@@ -546,9 +564,9 @@ func textExamples() []example {
 ui.Bold(name) + " " + ui.Italic(note) + " " + ui.Code(path)
 ui.Link("Docs", "https://docs.gno.land") // unsafe links are dropped`,
 			demo: func(ui.Request) string {
-				return ui.Paragraph(ui.Text("**not bold** [not a link](javascript:alert(1))")) +
-					ui.Paragraph(ui.Bold("alice")+" "+ui.Italic("first holder")+" "+ui.Code("gno.land/r/bob/bricks/v0")) +
-					ui.Paragraph(ui.Link("Docs", "https://docs.gno.land")+" "+ui.Link("this one is dropped", "javascript:alert(1)"))
+				return ui.Markdown(ui.Text("**not bold** [not a link](javascript:alert(1))")) +
+					ui.Markdown(ui.Bold("alice")+" "+ui.Italic("first holder")+" "+ui.Code("gno.land/r/bob/bricks/v0")) +
+					ui.Markdown(ui.Link("Docs", "https://docs.gno.land")+" "+ui.Link("this one is dropped", "javascript:alert(1)"))
 			},
 		},
 		{

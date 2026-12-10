@@ -67,7 +67,7 @@ func home(req ui.Request) string {
 	return ui.Page(
 		nav(req, ""),
 		ui.Hero("BRICK",
-			"A free test token on gno.land. Claim 100 BRICK every hour, send it to friends, and watch this page update. Everything here is drawn by the Bob UI kit, on chain.",
+			"A free test token on gno.land. Claim 100 BRICK every hour, send it to friends, and reload to see this page change. Everything here is drawn by the Bob UI kit, on chain.",
 			action.SignButton("Claim 100 BRICK", call("Claim")),
 			ui.Button("Send BRICK", req.Path("send"), ui.Outline),
 			ui.Button("See this page without Bob", req.Path("plain"), ui.Outline),
@@ -86,9 +86,10 @@ func home(req ui.Request) string {
 		ui.Section("Top holders", holdersTable(req, "balance", true, 0, 5), ui.Link("All holders", req.Path("holders"))),
 		ui.Section("How it works",
 			ui.Steps(
-				ui.Step{Title: "Install Adena", Text: "the gno.land wallet, and pick this network."},
-				ui.Step{Title: "Press Claim", Text: "the signing page shows the exact call and hands it to Adena."},
-				ui.Step{Title: "Confirm in Adena", Text: "100 BRICK lands in your account within a block."},
+				ui.Step{Title: "Install Adena", Text: "the gno.land wallet. The signing page adds this network to it for you."},
+				ui.Step{Title: "Hold a little GNOT", Text: "BRICK is free, but every transaction pays a small network fee in GNOT, and new data locks a small deposit."},
+				ui.Step{Title: "Press Claim", Text: "the signing page shows the exact call and the fee, then hands it to Adena."},
+				ui.Step{Title: "Confirm in Adena, then reload", Text: "100 BRICK lands in your account within a block. Realm pages do not update by themselves."},
 			),
 			ui.FoldedAlert(ui.Note, "No wallet?", "Every button also has a gnokey command. Open "+action.HelpLink("the Claim function page", call("Claim"))+" to run it from a terminal."),
 		),

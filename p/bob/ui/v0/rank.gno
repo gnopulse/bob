@@ -15,21 +15,33 @@ type Entry struct {
 	Score float64 // the number behind Value, for the bar; 0 draws none
 }
 
-// Leaderboard is a ranked table: a medal for the top three, who, and the
-// score over a bar showing it against the leader's. Entries are
-// shown in the order given; at most 100. Ranks start at 1; pass a later
-// start for page two and beyond.
-func Leaderboard(start int, entries ...Entry) string {
+// Leaderboard is the first page of a ranked table: a medal for the top
+// three, who, and the score over a bar against the leader's. Pass entries
+// best first, at most 100; the largest score is taken as the leader's.
+func Leaderboard(entries ...Entry) string {
+	return LeaderboardPage(1, 0, entries...)
+}
+
+// LeaderboardPage is a later page of a leaderboard: ranks start at start,
+// and bars compare against leader, the top score overall, which a later
+// page does not hold. A leader of 0 uses the largest score shown, and the
+// bars then say so.
+func LeaderboardPage(start int, leader float64, entries ...Entry) string {
 	if start < 1 {
 		start = 1
 	}
 	if len(entries) > 100 {
 		entries = entries[:100]
 	}
-	top := 0.0
-	for _, e := range entries {
-		if e.Score > top {
-			top = e.Score
+	top, of := leader, "of the leader"
+	if top <= 0 {
+		for _, e := range entries {
+			if e.Score > top {
+				top = e.Score
+			}
+		}
+		if start > 1 {
+			of = "of the top score shown"
 		}
 	}
 	var rows [][]string
@@ -42,7 +54,7 @@ func Leaderboard(start int, entries ...Entry) string {
 		// table to three columns so it fits a phone.
 		score := Text(e.Value)
 		if top > 0 && e.Score > 0 {
-			score += " " + shareBar(e.Score/top)
+			score += " " + shareBar(e.Score/top, of)
 		}
 		rows = append(rows, []string{rankChip(start + i), who, score})
 	}
@@ -80,7 +92,7 @@ func rankChip(rank int) string {
 	return d.Image("Rank " + n)
 }
 
-func shareBar(ratio float64) string {
+func shareBar(ratio float64, of string) string {
 	const w, h = 110.0, 6.0
 	if ratio > 1 {
 		ratio = 1
@@ -92,7 +104,7 @@ func shareBar(ratio float64) string {
 		fill = h
 	}
 	d.Rect(0, 0, fill, h, h/2, svg.Teal)
-	return d.Image(Percent(ratio, 0) + " of the leader")
+	return d.Image(Percent(ratio, 0) + " " + of)
 }
 
 // Event is one entry of a Timeline.

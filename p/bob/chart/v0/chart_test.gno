@@ -83,7 +83,7 @@ func TestDownsample(t *testing.T) {
 		labels[i] = groupInt(int64(i))
 		vals[i] = float64(i)
 	}
-	ls, vs := downsample(labels, [][]float64{vals}, 100)
+	ls, vs := downsample(labels, [][]float64{vals}, 100, false)
 	if len(ls) != 100 || len(vs[0]) != 100 {
 		t.Fatalf("got %d labels, %d values", len(ls), len(vs[0]))
 	}
@@ -93,7 +93,7 @@ func TestDownsample(t *testing.T) {
 	if vs[0][0] != 4.5 {
 		t.Errorf("first bucket average = %v, want 4.5", vs[0][0])
 	}
-	same, _ := downsample(labels[:10], [][]float64{vals[:10]}, 100)
+	same, _ := downsample(labels[:10], [][]float64{vals[:10]}, 100, false)
 	if len(same) != 10 {
 		t.Error("short series should be kept")
 	}
@@ -334,4 +334,31 @@ func altOf(t *testing.T, img string) string {
 		t.Fatalf("not an svg: %.60s", src)
 	}
 	return alt
+}
+
+func TestLimitsAndAggregation(t *testing.T) {
+	labels := make([]string, 30)
+	vals := make([]float64, 30)
+	for i := range labels {
+		labels[i] = "d" + itoa(i+1)
+		vals[i] = 1
+	}
+	// MaxPoints 1 no longer turns the limit off: it means the minimum, 2.
+	alt := altOf(t, Bars("Claims", labels, []Series{{Values: vals}}, Options{MaxPoints: 1, Sum: true}))
+	uassert.True(t, strings.Contains(alt, "d15 15, d30 15"), alt)
+	uassert.True(t, strings.Contains(alt, "Each point adds up about 15 values"), alt)
+	avg := altOf(t, Line("Holders", labels, []Series{{Values: vals}}, Options{MaxPoints: 3}))
+	uassert.True(t, strings.Contains(avg, "Each point averages about 10 values"), avg)
+	// No note when nothing was merged.
+	uassert.False(t, strings.Contains(altOf(t, Bars("x", labels[:5], []Series{{Values: vals[:5]}}, Options{})), "Each point"))
+	// A huge MaxPoints is capped.
+	uassert.Equal(t, 200, Options{MaxPoints: 1_000_000}.limit(60, 200))
+	// Series past the cap are dropped.
+	many := make([]Series, 20)
+	for i := range many {
+		many[i] = Series{Name: "s" + itoa(i), Values: []float64{1, 2}}
+	}
+	ml := altOf(t, Line("m", []string{"a", "b"}, many, Options{}))
+	uassert.True(t, strings.Contains(ml, "s11"))
+	uassert.False(t, strings.Contains(ml, "s12"))
 }

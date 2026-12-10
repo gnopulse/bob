@@ -125,3 +125,12 @@ func TestColorCycles(t *testing.T) {
 		t.Error("color cycling wrong")
 	}
 }
+
+func TestAnchorRestricted(t *testing.T) {
+	d := New(10, 10)
+	d.Text(0, 0, "x", 12, Anchor(`end" onload="alert(1)`), "#000", 400)
+	s := d.String()
+	if strings.Contains(s, "onload") || !strings.Contains(s, `text-anchor="start"`) {
+		t.Errorf("anchor not restricted: %s", s)
+	}
+}

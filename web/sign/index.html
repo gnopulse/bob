@@ -40,7 +40,8 @@
     </dl>
     <div id="gas-row" class="gas" hidden>
       <label for="gas">Gas wanted</label>
-      <input id="gas" type="number" min="1" max="1000000000" step="1">
+      <input id="gas" type="number" min="1" max="1000000000" step="1" aria-describedby="gas-error">
+      <span id="gas-error" class="field-error" role="alert"></span>
       <span class="muted">Unused gas is not refunded. The function page on gnoweb can estimate it.</span>
     </div>
 

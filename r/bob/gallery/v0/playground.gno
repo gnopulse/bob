@@ -352,7 +352,7 @@ func componentPage(req ui.Request, c component, comps []component) string {
 		ui.Title(c.title, c.intro),
 		form,
 		result,
-		ui.Paragraph(ui.Link("Reset to the defaults", req.Path("playground/"+c.slug))),
+		ui.Markdown(ui.Link("Reset to the defaults", req.Path("playground/"+c.slug))),
 		footer(),
 	)
 }

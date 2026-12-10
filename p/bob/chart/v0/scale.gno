@@ -172,12 +172,16 @@ func clean(v float64) float64 {
 	return v
 }
 
-// downsample averages values into at most max buckets, keeping the first
-// and last label of each bucket's span. It keeps long series within the
-// gas and size budget of a page view.
-func downsample(labels []string, values [][]float64, max int) ([]string, [][]float64) {
+// downsample merges values into at most max buckets (max is at least 2),
+// averaging each bucket, or adding it up when sum is set. A bucket is
+// labeled with its last label. It keeps long series within the gas and
+// size budget of a page view.
+func downsample(labels []string, values [][]float64, max int, add bool) ([]string, [][]float64) {
+	if max < 2 {
+		max = 2
+	}
 	n := len(labels)
-	if n <= max || max < 2 {
+	if n <= max {
 		return labels, values
 	}
 	outLabels := make([]string, max)
@@ -193,13 +197,15 @@ func downsample(labels []string, values [][]float64, max int) ([]string, [][]flo
 		}
 		outLabels[b] = labels[end-1]
 		for s, vs := range values {
-			sum, cnt := 0.0, 0
+			total, cnt := 0.0, 0
 			for i := start; i < end && i < len(vs); i++ {
-				sum += clean(vs[i])
+				total += clean(vs[i])
 				cnt++
 			}
-			if cnt > 0 {
-				out[s][b] = sum / float64(cnt)
+			if cnt > 0 && !add {
+				out[s][b] = total / float64(cnt)
+			} else {
+				out[s][b] = total
 			}
 		}
 	}

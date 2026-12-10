@@ -49,9 +49,15 @@ type Options struct {
 	Area bool
 	Colors []string // series colors, in order; defaults to the palette
 
-	// MaxPoints caps the points of a line chart (default 240) and the bars
-	// of a bar chart (default 60). Longer data is averaged into buckets.
+	// MaxPoints caps the points of a line chart (default 240, at most
+	// 1000) and the bars of a bar chart (default 60, at most 200). Longer
+	// data is merged into buckets, and the alt text says so.
 	MaxPoints int
+	// Sum merges a bucket by adding its values instead of averaging them.
+	// Use it for counts (claims per day), where a bucket of seven days
+	// should show the week's total; leave it off for levels (holders,
+	// price), where the average is the honest value.
+	Sum bool
 }
 
 func (o Options) size(dw, dh float64) (float64, float64) {
@@ -70,6 +76,36 @@ func (o Options) color(i int) string {
 		return o.Colors[i]
 	}
 	return svg.Color(i)
+}
+
+// maxSeries is the most series a chart draws; more are dropped.
+const maxSeries = 12
+
+// limit returns o.MaxPoints within [2, ceiling], or def when unset.
+func (o Options) limit(def, ceiling int) int {
+	m := o.MaxPoints
+	if m <= 0 {
+		m = def
+	}
+	if m < 2 {
+		m = 2
+	}
+	if m > ceiling {
+		m = ceiling
+	}
+	return m
+}
+
+// bucketNote says how a downsampled series was merged, for alt text.
+func bucketNote(n, shown int, o Options) string {
+	if n <= shown || shown == 0 {
+		return ""
+	}
+	how := "averages"
+	if o.Sum {
+		how = "adds up"
+	}
+	return " Each point " + how + " about " + itoa((n+shown-1)/shown) + " values, labeled by the last."
 }
 
 func (o Options) fmt(v float64) string {

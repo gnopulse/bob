@@ -166,11 +166,11 @@ func tokenExample(req ui.Request) string {
 				chart.Donut("Supply by holder", []chart.Point{{"treasury", 412_000}, {"alice", 238_500}, {"g1manf…edlf5", 120_400}, {"bob", 96_000}, {"1,227 others", 133_100}}, chart.Options{Width: 440}),
 				ui.Heading(3, "Concentration")+
 					ui.Progress(41.2, 100, "Held by the treasury", 0)+"\n\n"+
-					ui.Progress(86.7, 100, "Held by the top 5", 0)+"\n\n"+
+					ui.Progress(90.8, 100, "Held by the top 5", 0)+"\n\n"+
 					ui.Paragraph("The treasury pays out member rewards each week, so its share falls over time."),
 			),
 		),
-		ui.Section("Top holders", ui.Leaderboard(1, board...)),
+		ui.Section("Top holders", ui.Leaderboard(board...)),
 		ui.Section("Recent events", ui.Timeline(
 			ui.Event{Title: "Weekly rewards paid", When: "Dec 8", Text: "4,200 ACRN to 61 members.", Kind: ui.Success},
 			ui.Event{Title: "Seed shop opened", When: "Dec 5", Text: "Members can spend ACRN on seed packs.", Kind: ui.Tip, Icon: "gift"},
@@ -236,7 +236,7 @@ func daoExample(req ui.Request) string {
 				{Name: "Spent", Values: []float64{1200, 2800, 900, 4500, 1600, 2500}},
 			}, chart.Options{}),
 		),
-		ui.Section("Members by voting power", ui.Leaderboard(1, members...)),
+		ui.Section("Members by voting power", ui.Leaderboard(members...)),
 		ui.Section("History", ui.Timeline(
 			ui.Event{Title: "Proposal 11 passed: compost bins", When: "Nov 28", Text: "52 yes, 4 no. 600 GNOT paid to the supplier.", Kind: ui.Success},
 			ui.Event{Title: "Proposal 10 rejected: paid newsletter", When: "Nov 12", Text: "18 yes, 39 no.", Kind: ui.Caution},
@@ -289,7 +289,7 @@ func statusExample(req ui.Request) string {
 		ui.Alert(ui.Warning, "Degraded: one validator offline", "hilltop stopped signing at block 1,204,330. The chain is producing blocks with the other three."),
 		ui.Stats(
 			ui.Stat{Label: "Block height", Icon: "chart-bar", Value: "1.2M", Note: "block 1,204,542"},
-			ui.Stat{Label: "Block time", Icon: "clock", Value: "5.1s", Delta: "+0.3s", Trend: ui.Down, Note: "last hour"},
+			ui.Stat{Label: "Block time", Icon: "clock", Value: "5.1s", Delta: "+0.3s", Trend: ui.Up, Note: "last hour"},
 			ui.Stat{Label: "Validators signing", Icon: "shield", Value: "3 of 4"},
 			ui.Stat{Label: "Uptime, 30 days", Icon: "check-circle", Value: "99.95%"},
 		),

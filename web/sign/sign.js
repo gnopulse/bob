@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
   const show = (el, on = true) => { el.hidden = !on; };
 
-  const state = { call: null, price: null, verified: false, address: "", busy: false };
+  const state = { call: null, price: null, verified: false, address: "", busy: false, badGas: false };
 
   function fail(msg) {
     $("error-text").textContent = msg;
@@ -119,7 +119,7 @@
         return;
       }
       state.verified = true;
-      $("connect").disabled = false;
+      $("connect").disabled = state.badGas;
     } catch (e) {
       check.className = "banner bad";
       check.textContent = `Could not confirm this call on ${c.chain}: ${e.message}`;
@@ -167,7 +167,7 @@
   }
 
   async function connect() {
-    if (state.busy || !state.verified) return;
+    if (state.busy || !state.verified || state.badGas) return;
     state.busy = true;
     status("");
     try {
@@ -178,13 +178,10 @@
       }
       const est = await a.AddEstablish("Bob signer");
       if (!okStatus(est)) throw new Error(refused(est) ? "You declined the connection." : (est && est.message) || "Adena did not connect.");
-      state.address = await ensureNetwork(a);
-      const acct = $("account");
-      acct.textContent = `Signing as ${state.address}`;
-      show(acct);
+      setAccount(await ensureNetwork(a));
       show($("connect"), false);
       show($("sign"));
-      $("sign").disabled = false;
+      $("sign").disabled = state.badGas;
       const warn = await balanceWarning(state.address);
       status(warn, warn ? "warn" : "");
     } catch (e) {
@@ -194,8 +191,15 @@
     }
   }
 
+  function setAccount(address) {
+    state.address = address;
+    const acct = $("account");
+    acct.textContent = `Signing as ${address}`;
+    show(acct);
+  }
+
   async function sign() {
-    if (state.busy || !state.verified || !state.address) return;
+    if (state.busy || !state.verified || !state.address || state.badGas) return;
     state.busy = true;
     $("sign").disabled = true;
     const c = state.call;
@@ -203,7 +207,15 @@
       const a = adena();
       // The account or network may have changed since connecting.
       const address = await ensureNetwork(a);
-      if (address !== state.address) throw new Error("The Adena account changed. Check the account above and press Sign again.");
+      if (address !== state.address) {
+        // Show the new account and stop: the visitor reviews it, then a
+        // second press signs with it.
+        setAccount(address);
+        const warn = await balanceWarning(address);
+        status(`Adena switched to another account. Check it above${warn ? ` (${warn})` : ""}, then press Sign again.`, "warn");
+        $("sign").disabled = false;
+        return;
+      }
       status("Waiting for you to confirm in Adena…");
       const res = await a.DoContract({
         messages: [{
@@ -246,15 +258,23 @@
     if (!row.hidden) $("gas").focus();
   }
 
+  // setGas applies an edited gas limit. While the field holds no valid
+  // number, Connect and Sign are off: the page never signs with a value
+  // other than the one shown.
   function setGas() {
-    const v = Number($("gas").value);
-    if (Number.isInteger(v) && v >= 1 && v <= S.LIMITS.gasMax) {
+    const raw = $("gas").value.trim();
+    const v = Number(raw);
+    const ok = /^[0-9]+$/.test(raw) && v >= 1 && v <= S.LIMITS.gasMax;
+    state.badGas = !ok;
+    $("gas").classList.toggle("invalid", !ok);
+    $("gas").setAttribute("aria-invalid", String(!ok));
+    $("gas-error").textContent = ok ? "" : `Enter a whole number from 1 to ${S.LIMITS.gasMax.toLocaleString("en-US")}.`;
+    if (ok) {
       state.call.gas = v;
-      $("gas").classList.remove("invalid");
       renderFee();
-    } else {
-      $("gas").classList.add("invalid");
     }
+    $("connect").disabled = !ok || !state.verified;
+    $("sign").disabled = !ok || !state.address;
   }
 
   function init() {

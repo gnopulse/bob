@@ -67,6 +67,14 @@ func Paragraph(s string) string {
 	return block(Text(s))
 }
 
+// Markdown is a paragraph of markdown you trust: text built from Bold,
+// Link, Code and the like. It is kept within its block, so an open fence
+// or container tag in it cannot spill into the rest of the page. For
+// plain text use Paragraph; for markdown a user wrote use UserMarkdown.
+func Markdown(md string) string {
+	return inner(md)
+}
+
 // UserMarkdown renders markdown a user wrote (a post, a comment, a bio) so
 // it keeps its paragraphs, emphasis, links and code, but cannot add
 // headings, tables, gno-* tags or anything that would restyle the page

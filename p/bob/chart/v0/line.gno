@@ -15,16 +15,16 @@ func Line(title string, labels []string, series []Series, o Options) string {
 	if len(labels) == 0 || len(series) == 0 {
 		return empty(title, w, h)
 	}
-	o.Colors = seriesColors(series, o.Colors)
-	max := o.MaxPoints
-	if max <= 0 {
-		max = 240
+	if len(series) > maxSeries {
+		series = series[:maxSeries]
 	}
+	o.Colors = seriesColors(series, o.Colors)
 	vals := make([][]float64, len(series))
 	for i, s := range series {
 		vals[i] = padTo(s.Values, len(labels))
 	}
-	labels, vals = downsample(cleanLabels(labels), vals, max)
+	total := len(labels)
+	labels, vals = downsample(cleanLabels(labels), vals, o.limit(240, 1000), o.Sum)
 	n := len(labels)
 	lo, hi := vals[0][0], vals[0][0]
 	for _, vs := range vals {
@@ -83,7 +83,7 @@ func Line(title string, labels []string, series []Series, o Options) string {
 		slot = step
 	}
 	xLabels(p, labels, xs, slot)
-	return p.d.Image(lineAlt(title, labels, vals, series, o))
+	return p.d.Image(lineAlt(title, labels, vals, series, o) + bucketNote(total, len(labels), o))
 }
 
 // Sparkline is a small line with no axes or labels, for a table cell or a
@@ -104,7 +104,7 @@ func Sparkline(values []float64, width, height float64) string {
 		return d.Image("No data yet")
 	}
 	labels := make([]string, len(values))
-	_, vs := downsample(labels, [][]float64{padTo(values, len(values))}, 120)
+	_, vs := downsample(labels, [][]float64{padTo(values, len(values))}, 120, false)
 	v := vs[0]
 	lo, hi := v[0], v[0]
 	for _, x := range v {
