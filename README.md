@@ -21,11 +21,11 @@ func Render(path string) string {
 
 | Part | Path | What it is |
 | --- | --- | --- |
-| UI components | `p/bob/ui/v0` | Layout, data (stat cards, sortable tables, leaderboards, timelines), feedback, navigation, text and identity components. Every function returns markdown. |
-| Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar and gauge charts, drawn on chain as SVG. |
+| UI components | `p/bob/ui/v0` | Layout, data (stat cards, sortable tables, leaderboards, timelines, record lists), app pieces (proposal cards with a vote bar, change tables, profiles, boards), feedback, navigation, text and identity components. Every function returns markdown. |
+| Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar, gauge, uptime tracker, segment bar and bullet charts, drawn on chain as SVG. |
 | Actions | `p/bob/action/v0` | Sign buttons, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
 | SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
-| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, three whole example pages (a token dashboard, a DAO, a network status page), an icon browser, and a playground. |
+| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, four whole example pages (a token dashboard, a DAO, a bounty board, a network status page), an icon browser, and a playground. |
 | Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, whose whole page is built with Bob. |
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
 | Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
@@ -57,6 +57,8 @@ Realms built with Bob keep the signing page address in a variable their owner ca
 * Columns do not nest. `Stats`, `Cards` and `Grid` are column layouts, so place them outside `ui.Columns`.
 * Images cannot follow the theme switch, so chart colors are picked to read on both the light and the dark background (`scripts/check_palette.py` checks the contrast).
 * Keep stat values short (`2.4M`) and put the unit in `Note`.
+* The folded line of a details block (and so of a `Records` entry) is plain text: no links, icons or bold.
+* There is no hover, popover, toast or drag and drop. Bob turns those patterns into links, folded details and signed calls: a board moves a card with a call, a confirmation is a review page.
 * A realm's state costs a deposit of 100 ugnot per stored byte on gno.land. Prefer bounded data (capped feeds, rolling day counts) over ever-growing lists. See `r/bob/bricks/v0` for the patterns.
 
 ## Develop

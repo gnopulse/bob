@@ -48,7 +48,7 @@ func TestEveryExampleHasCodeAndDemo(t *testing.T) {
 }
 
 func TestColumnsAreNotNested(t *testing.T) {
-	for _, r := range []string{"", "layout", "charts", "data", "examples/token", "examples/dao", "examples/status"} {
+	for _, r := range []string{"", "layout", "charts", "data", "examples/token", "examples/dao", "examples/status", "examples/bounties"} {
 		depth, max := 0, 0
 		for _, line := range strings.Split(Render(r), "\n") {
 			switch strings.TrimSpace(line) {
@@ -130,4 +130,10 @@ func TestExamples(t *testing.T) {
 	uassert.True(t, strings.Contains(Render("examples/nope"), "No such example"))
 	// The data is fixed: two renders match.
 	uassert.Equal(t, Render("examples/token"), Render("examples/token"))
+}
+
+func TestNewExamples(t *testing.T) {
+	uassert.True(t, strings.Contains(Render("examples/dao?delegate=alice"), "-func Delegate"))
+	uassert.True(t, strings.Contains(Render("examples/bounties?bounty=Logo"), "A real board"))
+	uassert.True(t, strings.Contains(Render("examples/status"), "longest outage"))
 }

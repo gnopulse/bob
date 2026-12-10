@@ -361,22 +361,33 @@ func holderLink(addr string) string {
 }
 
 func eventsTable(evs []Event, empty string) string {
-	now := time.Now().Unix()
-	var rows [][]string
-	for _, e := range evs {
-		from := ui.Italic("faucet")
-		kind := ui.Badge("Claim", ui.Success)
-		if e.Kind == "transfer" {
-			from = holderLink(e.From.String())
-			kind = ui.Badge("Transfer", ui.Info)
-		}
-		rows = append(rows, []string{kind, from, holderLink(e.To.String()), ui.Amount(e.Amount, Decimals), ui.Ago(now - e.Time)})
+	if len(evs) == 0 {
+		return ui.Paragraph(empty)
 	}
-	return ui.Table{
-		Columns: []ui.Column{{Title: "Type"}, {Title: "From"}, {Title: "To"}, {Title: "BRICK", Align: ui.Right}, {Title: "When", Align: ui.Right}},
-		Rows:    rows,
-		Empty:   empty,
-	}.String()
+	now := time.Now().Unix()
+	var recs []ui.Record
+	for _, e := range evs {
+		amount := ui.Amount(e.Amount, Decimals) + " BRICK"
+		to := e.To.String()
+		r := ui.Record{
+			Summary: ui.ShortAddress(to) + " claimed " + amount,
+			Kind:    ui.Success,
+			When:    ui.Ago(now - e.Time),
+			Fields:  []string{"Type", "Claim from the faucet", "To", holderLink(to), "Amount", ui.Text(amount)},
+		}
+		if e.Kind == "transfer" {
+			from := e.From.String()
+			r.Summary = ui.ShortAddress(from) + " sent " + amount + " to " + ui.ShortAddress(to)
+			r.Kind = ui.Info
+			r.Fields = []string{"Type", "Transfer", "From", holderLink(from), "To", holderLink(to), "Amount", ui.Text(amount)}
+		}
+		if e.Height > 0 {
+			r.Fields = append(r.Fields, "Block", ui.Number(e.Height))
+		}
+		r.Fields = append(r.Fields, "Event", "#"+strconv.Itoa(e.ID))
+		recs = append(recs, r)
+	}
+	return ui.Records(recs...)
 }
 
 // feed is a compact list of the latest events.

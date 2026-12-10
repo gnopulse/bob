@@ -225,11 +225,17 @@ func TestTable(t *testing.T) {
 
 func TestTableSort(t *testing.T) {
 	tb := Table{
-		Columns:  []Column{{Title: "Name", SortKey: "name"}, {Title: "Size", SortKey: "size"}},
-		Rows:     [][]string{{"a", "1"}},
-		SortBy:   "size",
-		Desc:     true,
-		SortLink: func(key string, desc bool) string { d := "0"; if desc { d = "1" }; return "/r/x?sort=" + key + "&desc=" + d },
+		Columns: []Column{{Title: "Name", SortKey: "name"}, {Title: "Size", SortKey: "size"}},
+		Rows:    [][]string{{"a", "1"}},
+		SortBy:  "size",
+		Desc:    true,
+		SortLink: func(key string, desc bool) string {
+			d := "0"
+			if desc {
+				d = "1"
+			}
+			return "/r/x?sort=" + key + "&desc=" + d
+		},
 	}
 	s := tb.String()
 	has(t, "sort", s, "[Name](/r/x?sort=name&desc=0)", "[Size ↓](/r/x?sort=size&desc=0)")

@@ -362,3 +362,34 @@ func TestLimitsAndAggregation(t *testing.T) {
 	uassert.True(t, strings.Contains(ml, "s11"))
 	uassert.False(t, strings.Contains(ml, "s12"))
 }
+
+func TestTracker(t *testing.T) {
+	ticks := []Tick{{"d1", OK}, {"d2", OK}, {"d3", Down}, {"d4", Down}, {"d5", Degraded}, {"d6", Unknown}, {"d7", OK}}
+	alt := altOf(t, Tracker("Uptime", ticks, Options{}))
+	uassert.True(t, strings.Contains(alt, "Uptime: 7 intervals from d1 to d7"), alt)
+	uassert.True(t, strings.Contains(alt, "50% up"), alt) // 3 of 6 known
+	uassert.True(t, strings.Contains(alt, "2 down"), alt)
+	uassert.True(t, strings.Contains(alt, "longest outage 2 from d3"), alt)
+	long := make([]Tick, 200)
+	uassert.True(t, strings.Contains(altOf(t, Tracker("", long, Options{})), "90 intervals"))
+	uassert.True(t, strings.Contains(altOf(t, Tracker("x", []Tick{{"a", State(9)}}, Options{})), "1 no data"))
+}
+
+func TestSegments(t *testing.T) {
+	alt := altOf(t, Segments("Votes", []Point{{"Yes", 30}, {"No", 10}, {"Zero", 0}}, Options{}))
+	uassert.True(t, strings.Contains(alt, "Total 40: Yes 30 (75%), No 10 (25%)"), alt)
+	var many []Point
+	for i := 0; i < 10; i++ {
+		many = append(many, Point{"p" + itoa(i), float64(i + 1)})
+	}
+	m := altOf(t, Segments("", many, Options{}))
+	uassert.True(t, strings.Contains(m, "p9 10"), m)
+	uassert.True(t, strings.Contains(m, "Other 6"), m) // p0 + p1 + p2 = 1+2+3
+	uassert.False(t, strings.Contains(m, "p0 "), m)
+}
+
+func TestBullet(t *testing.T) {
+	uassert.True(t, strings.Contains(altOf(t, Bullet("Quorum", 58, 60, 0, Options{})), "Quorum: 58 of 60, 2 to go"))
+	uassert.True(t, strings.Contains(altOf(t, Bullet("", 70, 60, 100, Options{})), "target reached"))
+	uassert.Equal(t, "5", altOf(t, Bullet("", 5, 0, 0, Options{})))
+}

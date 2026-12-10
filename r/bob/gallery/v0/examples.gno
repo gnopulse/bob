@@ -21,7 +21,8 @@ type examplePage struct {
 func examplePages() []examplePage {
 	return []examplePage{
 		{slug: "token", title: "Token dashboard", icon: "coins", intro: "Holders, transfers by hour, a year of activity, top holders and recent events.", render: tokenExample},
-		{slug: "dao", title: "DAO", icon: "users", intro: "Treasury, proposals with quorum gauges and live tallies, members and a governance timeline.", render: daoExample},
+		{slug: "dao", title: "DAO", icon: "users", intro: "Treasury, a proposal with its vote and what it changes, members and a governance timeline.", render: daoExample},
+		{slug: "bounties", title: "Bounty board", icon: "briefcase", intro: "Open, claimed and paid bounties on a board, payouts as records, and where the budget went.", render: bountyExample},
 		{slug: "status", title: "Network status", icon: "chart-line", intro: "Validators, uptime, block times and incidents, the way a status page reads.", render: statusExample},
 	}
 }
@@ -188,6 +189,11 @@ func daoExample(req ui.Request) string {
 			"With the call below, checked against the chain before your wallet sees it. This example has no DAO behind it, so nothing is sent.\n\n"+
 				ui.CodeBlock("bash", c.Command("mykey")))
 	}
+	if req.Get("delegate") == "alice" {
+		c := action.Call{Pkg: "gno.land/r/example/garden/dao", Func: "Delegate", Args: []action.Arg{action.A("to", exampleAddrs[0])}}
+		voted = ui.Alert(ui.Tip, "In a real DAO, this button opens the signing page",
+			"This example has no DAO behind it, so nothing is sent. The call would be:\n\n"+ui.CodeBlock("bash", c.Command("mykey")))
+	}
 	voteButtons := ui.Buttons(
 		ui.Button("Vote yes", req.With("vote", "yes")+"#proposal-12-plant-a-shared-orchard", ui.Variant(ui.Success)),
 		ui.Button("Vote no", req.With("vote", "no")+"#proposal-12-plant-a-shared-orchard", ui.Variant(ui.Caution)),
@@ -209,26 +215,30 @@ func daoExample(req ui.Request) string {
 			ui.Stat{Label: "Turnout", Icon: "check-circle", Value: "71%", Delta: "+6 pts", Trend: ui.Up, Note: "last 10 votes"},
 		),
 		ui.Section("Proposal 12: Plant a shared orchard",
-			ui.Badges(ui.B("Voting", ui.Info), ui.BP("ends", "in 2 days", ui.Warning), ui.BP("asks", "2,500 GNOT", ui.Note)),
-			ui.Paragraph("Buy twenty fruit trees and plant them along the east fence. Members who help plant get first pick of the harvest."),
-			ui.Columns(
-				chart.Gauge("Quorum", 58, 60, 0.95, chart.Options{Width: 260, Height: 150, Suffix: " votes"}),
-				ui.Heading(4, "Tally")+
-					ui.Progress(41, 58, "Yes: 41 votes", 0)+"\n\n"+
-					ui.Progress(12, 58, "No: 12 votes", 0)+"\n\n"+
-					ui.Progress(5, 58, "Abstain: 5 votes", 0),
-			),
-			voteButtons,
+			ui.Proposal{
+				Status: "Voting", Kind: ui.Info, Ends: "in 2 days", Asks: "2,500 GNOT",
+				Text: "Buy twenty fruit trees and plant them along the east fence. Members who help plant get first pick of the harvest.",
+				Yes:  41, No: 12, Abstain: 5, Quorum: 60,
+				Actions: []string{voteButtons},
+				Details: ui.Changes(
+					ui.Change{Field: "Treasury", Before: "48,200 GNOT", After: "45,700 GNOT"},
+					ui.Change{Field: "Orchard budget", After: "2,500 GNOT"},
+					ui.Change{Field: "Spending limit", Before: "3,000 GNOT", After: "3,000 GNOT"},
+				),
+			}.String(),
 			voted,
 		),
 		ui.Section("Proposal 13: Move meetings to Saturdays",
 			ui.Badges(ui.B("Voting", ui.Info), ui.BP("ends", "in 6 days", ui.Note)),
-			ui.Progress(19, 60, "Quorum: 19 of 60 votes", 0),
+			chart.Bullet("Quorum", 19, 60, 86, chart.Options{Suffix: " votes"}),
 			ui.Steps(
 				ui.Step{Title: "Proposed", Text: "by alice, Dec 7.", Done: true},
 				ui.Step{Title: "Voting", Text: "until Dec 15."},
 				ui.Step{Title: "Executed", Text: "if it passes, the calendar realm updates itself."},
 			),
+		),
+		ui.Section("Where the treasury sits",
+			chart.Segments("", []chart.Point{{"Reserve", 30000}, {"Garden upkeep", 9200}, {"Events", 4800}, {"Tools", 2700}, {"Grants", 1500}}, chart.Options{Suffix: " GNOT"}),
 		),
 		ui.Section("How the treasury moves",
 			chart.Bars("Treasury flows (GNOT)", months, []chart.Series{
@@ -236,7 +246,17 @@ func daoExample(req ui.Request) string {
 				{Name: "Spent", Values: []float64{1200, 2800, 900, 4500, 1600, 2500}},
 			}, chart.Options{}),
 		),
-		ui.Section("Members by voting power", ui.Leaderboard(members...)),
+		ui.Section("Members by voting power",
+			ui.Columns(
+				ui.Profile{
+					Addr: exampleAddrs[0], Name: "alice", Role: "Founding member, treasurer",
+					Facts:   []string{"Voting power", "180 votes", "Joined", "Jul 1", "Proposals", "4 made, 3 passed"},
+					Bio:     "Runs the seed swap and keeps the books.",
+					Actions: []string{ui.Button("Delegate to alice", req.With("delegate", "alice")+"#proposal-12-plant-a-shared-orchard", ui.Outline)},
+				}.String(),
+				ui.Leaderboard(members...),
+			),
+		),
 		ui.Section("History", ui.Timeline(
 			ui.Event{Title: "Proposal 11 passed: compost bins", When: "Nov 28", Text: "52 yes, 4 no. 600 GNOT paid to the supplier.", Kind: ui.Success},
 			ui.Event{Title: "Proposal 10 rejected: paid newsletter", When: "Nov 12", Text: "18 yes, 39 no.", Kind: ui.Caution},
@@ -296,6 +316,10 @@ func statusExample(req ui.Request) string {
 		ui.Section("Block time, last 48 hours",
 			chart.Line("Seconds per block", hours, []chart.Series{{Name: "Block time", Values: bt, Color: "#3B82C4"}}, chart.Options{Format: chart.Decimal, Suffix: "s"}),
 		),
+		ui.Section("Signing, last 30 days",
+			chart.Tracker("hilltop", hilltopDays(), chart.Options{}),
+			chart.Tracker("riverbank", riverbankDays(), chart.Options{}),
+		),
 		ui.Section("Validators",
 			ui.Table{Columns: []ui.Column{{Title: "Validator"}, {Title: "Status"}, {Title: "Uptime", Align: ui.Right}, {Title: "14 days"}}, Rows: rows}.String(),
 		),
@@ -304,5 +328,92 @@ func statusExample(req ui.Request) string {
 			ui.Event{Title: "Slow blocks", When: "yesterday, 07:00", Text: "Block time rose to 11.8s for two hours during an upgrade.", Kind: ui.Warning},
 			ui.Event{Title: "Upgrade to v1.8.1", When: "Dec 2", Text: "All validators upgraded without downtime.", Kind: ui.Success},
 		)),
+	)
+}
+
+// hilltopDays and riverbankDays are made-up daily signing records.
+func hilltopDays() []chart.Tick {
+	return days(func(i int) chart.State {
+		switch {
+		case i >= 28:
+			return chart.Down
+		case i == 12:
+			return chart.Degraded
+		}
+		return chart.OK
+	})
+}
+
+func riverbankDays() []chart.Tick {
+	return days(func(i int) chart.State {
+		switch i {
+		case 3, 4, 19, 27:
+			return chart.Degraded
+		case 0:
+			return chart.Unknown
+		}
+		return chart.OK
+	})
+}
+
+func days(state func(int) chart.State) []chart.Tick {
+	end := exampleEnd
+	ticks := make([]chart.Tick, 30)
+	for i := range ticks {
+		ticks[i] = chart.Tick{Label: end.AddDate(0, 0, i-29).Format("Jan 2"), State: state(i)}
+	}
+	return ticks
+}
+
+func bountyExample(req ui.Request) string {
+	card := func(title, reward, who, text string) ui.Card {
+		body := ui.Badges(ui.BP("reward", reward, ui.Success))
+		if who != "" {
+			body += ui.Text(who) + "\n\n"
+		}
+		return ui.Card{Title: title, Body: body + ui.Text(text), Href: req.With("bounty", title) + "#bounty", Action: "Open"}
+	}
+	picked := ""
+	if b := req.Get("bounty"); b != "" {
+		picked = ui.Alert(ui.Note, b, "A real board would show the bounty's page here, with a Claim button that opens the signing page. This example has nothing behind it.")
+	}
+	return ui.Page(
+		ui.Title("Bounty board", "A fictional community pays members for work. Anyone can claim an open bounty; reviewers approve the payout."),
+		ui.Stats(
+			ui.Stat{Label: "Open", Icon: "document", Value: "3", Note: "1,150 GNOT"},
+			ui.Stat{Label: "In progress", Icon: "clock", Value: "2"},
+			ui.Stat{Label: "Paid this season", Icon: "coins", Value: "4,800", Note: "GNOT"},
+		),
+		ui.Section("Board",
+			ui.Board(
+				ui.Lane{Title: "Open", Cards: []ui.Card{
+					card("Translate the docs to Spanish", "500 GNOT", "", "All of the getting-started guide."),
+					card("Logo for the garden club", "400 GNOT", "", "SVG, works on light and dark."),
+					card("Fix the calendar realm", "250 GNOT", "", "Saturdays show as Sundays."),
+				}},
+				ui.Lane{Title: "In progress", Cards: []ui.Card{
+					card("Seed swap realm", "1,200 GNOT", "claimed by "+ui.ShortAddress(exampleAddrs[1]), "Due Dec 20."),
+					card("Video walkthrough", "300 GNOT", "claimed by "+ui.ShortAddress(exampleAddrs[4]), "Due Dec 14."),
+				}},
+				ui.Lane{Title: "Paid", Cards: []ui.Card{
+					card("Compost bin guide", "600 GNOT", "paid to "+ui.ShortAddress(exampleAddrs[2]), "Nov 28."),
+				}},
+			),
+			picked,
+		),
+		ui.Section("Budget this season",
+			chart.Bullet("Spent of the season budget", 4800, 8000, 8000, chart.Options{Suffix: " GNOT"}),
+			chart.Segments("", []chart.Point{{"Code", 2400}, {"Docs", 1300}, {"Design", 700}, {"Video", 400}}, chart.Options{Suffix: " GNOT"}),
+		),
+		ui.Section("Payouts",
+			ui.Records(
+				ui.Record{Summary: ui.ShortAddress(exampleAddrs[2]) + " was paid 600 GNOT", When: "Nov 28", Kind: ui.Success,
+					Fields: []string{"Bounty", "Compost bin guide", "Approved by", "alice and bob", "Block", "1,198,402"}},
+				ui.Record{Summary: ui.ShortAddress(exampleAddrs[0]) + " was paid 1,800 GNOT", When: "Nov 15", Kind: ui.Success,
+					Fields: []string{"Bounty", "Membership realm", "Approved by", "bob and carol", "Block", "1,176,950"}},
+				ui.Record{Summary: "Payout to " + ui.ShortAddress(exampleAddrs[3]) + " rejected", When: "Nov 9", Kind: ui.Caution,
+					Fields: []string{"Bounty", "Newsletter template", "Reason", "Work did not match the brief"}},
+			),
+		),
 	)
 }

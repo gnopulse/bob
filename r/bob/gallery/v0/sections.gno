@@ -1,6 +1,8 @@
 package gallery
 
 import (
+	"strconv"
+
 	"gno.land/p/bob/action/v0"
 	"gno.land/p/bob/chart/v0"
 	"gno.land/p/bob/ui/v0"
@@ -155,6 +157,22 @@ func layoutExamples() []example {
 			},
 		},
 		{
+			title: "Board",
+			note:  "Lanes side by side, like a kanban board. gnoweb stacks them on a phone. Moving a card is a signed call in your realm, not drag and drop. Up to four lanes.",
+			code: `ui.Board(
+	ui.Lane{Title: "Open", Cards: []ui.Card{{Title: "Translate the docs", Body: "500 GNOT", Href: "#board"}}},
+	ui.Lane{Title: "In progress", Cards: []ui.Card{{Title: "Seed swap realm", Body: "1,200 GNOT"}}},
+	ui.Lane{Title: "Done"},
+)`,
+			demo: func(ui.Request) string {
+				return ui.Board(
+					ui.Lane{Title: "Open", Cards: []ui.Card{{Title: "Translate the docs", Body: "500 GNOT", Href: "#board"}}},
+					ui.Lane{Title: "In progress", Cards: []ui.Card{{Title: "Seed swap realm", Body: "1,200 GNOT"}}},
+					ui.Lane{Title: "Done"},
+				)
+			},
+		},
+		{
 			title: "Columns and grids",
 			note:  "Columns puts blocks side by side; gnoweb stacks them on small screens. Grid fills rows of a fixed width.",
 			code: `ui.Columns(
@@ -268,11 +286,17 @@ func dataExamples() []example {
 					rows = append(rows, []string{ui.User(r.addr, r.name), ui.Number(r.bal), st})
 				}
 				return ui.Table{
-					Columns:  []ui.Column{{Title: "Holder", SortKey: "name"}, {Title: "Balance", Align: ui.Right, SortKey: "balance"}, {Title: "Status"}},
-					Rows:     rows,
-					SortBy:   sortBy,
-					Desc:     desc,
-					SortLink: func(key string, d bool) string { o := "asc"; if d { o = "desc" }; return req.With("sort", key, "order", o) },
+					Columns: []ui.Column{{Title: "Holder", SortKey: "name"}, {Title: "Balance", Align: ui.Right, SortKey: "balance"}, {Title: "Status"}},
+					Rows:    rows,
+					SortBy:  sortBy,
+					Desc:    desc,
+					SortLink: func(key string, d bool) string {
+						o := "asc"
+						if d {
+							o = "desc"
+						}
+						return req.With("sort", key, "order", o)
+					},
 				}.String()
 			},
 		},
@@ -311,6 +335,80 @@ func dataExamples() []example {
 			},
 		},
 		{
+			title: "Records",
+			note:  "A vertical list for transactions, proposals and members. It reads better than a wide table on a phone. Records with fields fold open; the folded line is plain text, because gnoweb allows nothing else there.",
+			code: `ui.Records(
+	ui.Record{Summary: "alice sent 12 BRICK to bob", When: "2h ago", Kind: ui.Info,
+		Fields: []string{"From", "alice", "To", "bob", "Block", "1,204"}},
+	ui.Record{Summary: "carol claimed 100 BRICK", When: "3h ago", Kind: ui.Success,
+		Fields: []string{"Block", "1,180"}},
+	ui.Record{Summary: "A record without fields stays one line", Kind: ui.Note},
+)`,
+			demo: func(ui.Request) string {
+				return ui.Records(
+					ui.Record{Summary: "alice sent 12 BRICK to bob", When: "2h ago", Kind: ui.Info,
+						Fields: []string{"From", "alice", "To", "bob", "Block", "1,204"}},
+					ui.Record{Summary: "carol claimed 100 BRICK", When: "3h ago", Kind: ui.Success,
+						Fields: []string{"Block", "1,180"}},
+					ui.Record{Summary: "A record without fields stays one line", Kind: ui.Note},
+				)
+			},
+		},
+		{
+			title: "Changes",
+			note:  "What a proposal or an upgrade would change, field by field, so a voter sees the effect before signing. Values are plain text.",
+			code: `ui.Changes(
+	ui.Change{Field: "Claim amount", Before: "100 BRICK", After: "150 BRICK"},
+	ui.Change{Field: "Pause guardian", After: "g1jg8m…sqf5"},
+	ui.Change{Field: "Legacy faucet", Before: "on"},
+)`,
+			demo: func(ui.Request) string {
+				return ui.Changes(
+					ui.Change{Field: "Claim amount", Before: "100 BRICK", After: "150 BRICK"},
+					ui.Change{Field: "Pause guardian", After: "g1jg8m…sqf5"},
+					ui.Change{Field: "Legacy faucet", Before: "on"},
+				)
+			},
+		},
+		{
+			title: "Proposal",
+			note:  "A governance proposal in one card: status, deadline and ask, the vote against quorum, actions, and what it changes folded underneath.",
+			code: `ui.Proposal{
+	ID: "4", Title: "Raise the claim to 150 BRICK", Status: "Voting", Kind: ui.Info,
+	Ends: "in 2 days", Text: "Claims have been steady for a week; this tests a bigger faucet.",
+	Yes: 41, No: 12, Abstain: 5, Quorum: 60,
+	Actions: []string{ui.Buttons(ui.Button("Vote yes", "#proposal", ui.Variant(ui.Success)), ui.Button("Vote no", "#proposal", ui.Outline))},
+	Details: ui.Changes(ui.Change{Field: "Claim amount", Before: "100 BRICK", After: "150 BRICK"}),
+}.String()`,
+			demo: func(ui.Request) string {
+				return ui.Proposal{
+					ID: "4", Title: "Raise the claim to 150 BRICK", Status: "Voting", Kind: ui.Info,
+					Ends: "in 2 days", Text: "Claims have been steady for a week; this tests a bigger faucet.",
+					Yes: 41, No: 12, Abstain: 5, Quorum: 60,
+					Actions: []string{ui.Buttons(ui.Button("Vote yes", "#proposal", ui.Variant(ui.Success)), ui.Button("Vote no", "#proposal", ui.Outline))},
+					Details: ui.Changes(ui.Change{Field: "Claim amount", Before: "100 BRICK", After: "150 BRICK"}),
+				}.String()
+			},
+		},
+		{
+			title: "Profile",
+			note:  "A person or member: identicon, name, role, a few facts, a short bio and actions.",
+			code: `ui.Profile{
+	Addr: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", Name: "alice", Role: "Founding member",
+	Facts: []string{"Voting power", "180 votes", "Joined", "Jul 1"},
+	Bio:   "Runs the seed swap and keeps the books.",
+	Actions: []string{ui.Button("Delegate", "#profile", ui.Outline)},
+}.String()`,
+			demo: func(ui.Request) string {
+				return ui.Profile{
+					Addr: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", Name: "alice", Role: "Founding member",
+					Facts:   []string{"Voting power", "180 votes", "Joined", "Jul 1"},
+					Bio:     "Runs the seed swap and keeps the books.",
+					Actions: []string{ui.Button("Delegate", "#profile", ui.Outline)},
+				}.String()
+			},
+		},
+		{
 			title: "Badges, pills and status",
 			note:  "A group of badges is drawn as one image, so they sit on one line.",
 			code: `ui.Badges(ui.B("Live", ui.Success), ui.B("Beta", ui.Info), ui.B("Paused", ui.Warning), ui.B("Failed", ui.Caution))
@@ -326,8 +424,8 @@ ui.Status(ui.Success, "Validator online")`,
 		},
 		{
 			title: "Progress",
-			code: `ui.Progress(68, 100, "Funding goal", 0)`,
-			demo: func(ui.Request) string { return ui.Progress(68, 100, "Funding goal", 0) },
+			code:  `ui.Progress(68, 100, "Funding goal", 0)`,
+			demo:  func(ui.Request) string { return ui.Progress(68, 100, "Funding goal", 0) },
 		},
 		{
 			title: "Key values and steps",
@@ -397,7 +495,7 @@ chart.HBar("Top realms by calls", points, chart.Options{Format: chart.Integer})`
 		{
 			title: "Heatmap",
 			note:  "Shades a grid of values in four levels: activity by weekday and hour, volume by pool and day.",
-			code: `chart.Heatmap("Transfers by weekday and hour", weekdays, hours, counts, chart.Options{Format: chart.Integer})`,
+			code:  `chart.Heatmap("Transfers by weekday and hour", weekdays, hours, counts, chart.Options{Format: chart.Integer})`,
 			demo: func(ui.Request) string {
 				rows := []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
 				cols := []string{"0h", "3h", "6h", "9h", "12h", "15h", "18h", "21h"}
@@ -408,7 +506,7 @@ chart.HBar("Top realms by calls", points, chart.Options{Format: chart.Integer})`
 		{
 			title: "Activity calendar",
 			note:  "One square per day, a column per week, like a contribution graph. Pass the first day's date and a value per day; the last 53 weeks are drawn.",
-			code: `chart.Calendar("Claims per day", firstDay, perDay, chart.Options{Format: chart.Integer})`,
+			code:  `chart.Calendar("Claims per day", firstDay, perDay, chart.Options{Format: chart.Integer})`,
 			demo: func(ui.Request) string {
 				vals := make([]float64, 182)
 				for i := range vals {
@@ -429,6 +527,31 @@ chart.Gauge("Disk used", 412, 500, 0, chart.Options{Suffix: " GB"})`,
 					chart.Gauge("Quorum", 58, 60, 0.95, chart.Options{Suffix: " votes"}),
 					chart.Gauge("Disk used", 412, 500, 0, chart.Options{Suffix: " GB"}),
 				)
+			},
+		},
+		{
+			title: "Tracker",
+			note:  "Intervals colored by health, like an uptime strip. Counts are written under it, so color is never the only signal. At most the last 90.",
+			code: `chart.Tracker("Signing, last 30 days", ticks, chart.Options{})
+// ticks := []chart.Tick{{Label: "Dec 1", State: chart.OK}, {Label: "Dec 2", State: chart.Down}, ...}`,
+			demo: func(ui.Request) string {
+				return chart.Tracker("Signing, last 30 days", demoTicks(), chart.Options{})
+			},
+		},
+		{
+			title: "Segments",
+			note:  "One whole split into parts as a single bar, with values and shares in the legend. Smaller than a donut. Past eight parts, the smallest merge into Other.",
+			code:  `chart.Segments("Treasury", []chart.Point{{"Reserve", 30000}, {"Upkeep", 9200}, {"Events", 4800}, {"Grants", 1500}}, chart.Options{Suffix: " GNOT"})`,
+			demo: func(ui.Request) string {
+				return chart.Segments("Treasury", []chart.Point{{"Reserve", 30000}, {"Upkeep", 9200}, {"Events", 4800}, {"Grants", 1500}}, chart.Options{Suffix: " GNOT"})
+			},
+		},
+		{
+			title: "Bullet",
+			note:  "A value against a target: votes toward quorum, budget spent, capacity against a limit. The text says whether the target is reached.",
+			code:  `chart.Bullet("Quorum", 58, 60, 86, chart.Options{Suffix: " votes"})`,
+			demo: func(ui.Request) string {
+				return chart.Bullet("Quorum", 58, 60, 86, chart.Options{Suffix: " votes"})
 			},
 		},
 		{
@@ -603,4 +726,19 @@ ui.Identicon("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", 64)`,
 			},
 		},
 	}
+}
+
+func demoTicks() []chart.Tick {
+	ticks := make([]chart.Tick, 30)
+	for i := range ticks {
+		st := chart.OK
+		switch {
+		case i == 7 || i == 8:
+			st = chart.Down
+		case i%11 == 5:
+			st = chart.Degraded
+		}
+		ticks[i] = chart.Tick{Label: "Day " + strconv.Itoa(i+1), State: st}
+	}
+	return ticks
 }

@@ -46,7 +46,7 @@ type Options struct {
 	// grouping them.
 	Stacked bool
 	// Area fills the space under each line of a line chart.
-	Area bool
+	Area   bool
 	Colors []string // series colors, in order; defaults to the palette
 
 	// MaxPoints caps the points of a line chart (default 240, at most
@@ -222,9 +222,9 @@ func xLabels(p *plot, labels []string, centers []float64, slot float64) {
 	w := p.d.Width()
 	maxW := maxF(minF(slot*3, 120), 24)
 	type box struct {
-		text        string
-		x, l, r     float64
-		anchor      svg.Anchor
+		text    string
+		x, l, r float64
+		anchor  svg.Anchor
 	}
 	place := func(i int) box {
 		t := svg.Truncate(labels[i], fontSize, maxW)
