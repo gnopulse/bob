@@ -2,10 +2,18 @@
 
 Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and buttons that open a wallet, all drawn by your realm's `Render` and shown by gnoweb. Realm pages need no frontend of their own; the only hosted piece is a small static signing page for wallet calls.
 
+## Live on onyx-1
+
+* [Gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0): every component next to its code, example pages, icons and a playground
+* [BRICK](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v0): the demo app, a free test token whose whole page is built with Bob
+* [Signing page](https://sign.gnopulse.xyz/): the static page Bob's sign buttons open
+
+On chain the packages live under the `nym-bobkit001` namespace; this repo uses `bob` so it runs on a local gnodev as is.
+
 ```go
 import (
-	"gno.land/p/bob/chart/v0"
-	"gno.land/p/bob/ui/v0"
+	"gno.land/p/nym-bobkit001/chart/v0"
+	"gno.land/p/nym-bobkit001/ui/v0"
 )
 
 func Render(path string) string {
@@ -28,6 +36,7 @@ func Render(path string) string {
 | Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, five whole example pages (a token dashboard, a DAO, a bounty board, a network status page, and a live page reading the chain's real GovDAO and validator set), an icon browser, and a playground. |
 | Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, transfers and spender approvals, whose whole page is built with Bob. |
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
+| Deploy page | `web/deploy/` | A local page that registers a namespace and sends the packages with Adena. |
 | Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
 
 ## How signing works
@@ -65,9 +74,9 @@ Realms built with Bob keep the signing page address in a variable their owner ca
 ## Develop
 
 ```bash
-scripts/setup-tools.sh   # builds gno v1.8.1 into ~/Documents/bob-tools (set BOB_TOOLS to move it)
+scripts/setup-tools.sh   # builds gno v1.8.1 into ~/.cache/bob-tools (set BOB_TOOLS to move it)
 scripts/dev.sh           # local chain + gnoweb at http://127.0.0.1:8888
-scripts/test.sh          # lint, unit tests, filetests, signing page tests, consistency checks
+scripts/test.sh          # format, lint, unit tests, filetests, page tests, consistency checks
 ```
 
 To use the signing page locally, serve `web/` (for example `python3 -m http.server 8090 --bind 127.0.0.1` inside `web/`) and point a realm at it with `SetSigner("http://127.0.0.1:8090/sign/")`.

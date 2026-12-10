@@ -5,12 +5,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
 
+echo "== gno fmt"
+gno fmt -diff ./p/... ./r/... >/dev/null || { gno fmt -diff ./p/... ./r/...; echo "run: gno fmt -w ./p/... ./r/..." >&2; exit 1; }
 echo "== gno lint"
 gno lint ./p/... ./r/...
 echo "== gno test"
 gno test ./p/... ./r/...
 echo "== signing page"
 node --test web/sign
+node --check web/deploy/deploy.js
 echo "== consistency"
 python3 scripts/check_palette.py
 python3 scripts/check_icons.py

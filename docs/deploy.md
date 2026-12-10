@@ -2,6 +2,8 @@
 
 Packages and realms on gno.land are permanent: once added, a path cannot be changed or removed. Read the whole page before running anything.
 
+Bob itself is deployed on onyx-1 under `nym-bobkit001`, by `g1x4z24q2v95kct7yf7ez8g5kkysl58tnkez2gc9`, the owner of both realms.
+
 ## 1. Pick a namespace
 
 You can deploy under a name you registered, or under your own address (`gno.land/r/g1.../`). On onyx, names are registered at `r/sys/namereg/v0` for free and must look like `nym-<stem><digits>`: a stem of 5 to 13 lowercase letters and exactly 3 digits, such as `nym-bobkit001`. Short names like `bob` are only granted by GovDAO. A name covers both `p/<name>/` and `r/<name>/`.

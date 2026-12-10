@@ -1,0 +1,29 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      BOB_TOOLS: ${{ github.workspace }}/../bob-tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../bob-tools
+          key: gno-tools-v1.8.1-${{ runner.os }}-${{ hashFiles('scripts/setup-tools.sh') }}
+      - run: scripts/setup-tools.sh
+      - run: scripts/test.sh

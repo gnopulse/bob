@@ -1,9 +1,9 @@
 package chart
 
 import (
-	"strconv"
 	"encoding/base64"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
