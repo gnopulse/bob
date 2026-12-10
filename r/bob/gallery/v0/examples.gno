@@ -291,8 +291,6 @@ func statusExample(req ui.Request) string {
 	}
 	var rows [][]string
 	for _, v := range vals {
-		// Text marks, not Status chips: chips are images and shrink in a
-		// narrow table on a phone.
 		st := ui.Mark(ui.Success, "signing")
 		if !v.ok {
 			st = ui.Mark(ui.Caution, "missed 212 blocks")
@@ -303,8 +301,7 @@ func statusExample(req ui.Request) string {
 		if v.up > 0 {
 			up = ui.Decimal(v.up, 2) + "%"
 		}
-		// Two columns, each an image over a line of text: images in a table
-		// shrink when text columns crowd them, and this fits a phone.
+		// Two columns, so the chips and sparklines keep their size on a phone.
 		rows = append(rows, []string{ui.User(v.addr, v.name) + " " + st, up + " " + chart.Sparkline(v.trend, 0, 0)})
 	}
 	return ui.Page(

@@ -100,7 +100,6 @@ func home(req ui.Request) string {
 		to = len(shown)
 	}
 
-	// Records, not a table: a list reads well on a phone.
 	var recs []ui.Record
 	for _, n := range shown[from:to] {
 		recs = append(recs, ui.Record{Summary: ui.ShortAddress(n.by.String()) + ": " + n.text, When: ui.Ago(time.Now().Unix() - n.at)})

@@ -157,10 +157,10 @@ func Calendar(title string, start time.Time, values []float64, o Options) string
 		d.Rect(x, y, size, size, 2, color, "fill-opacity", svg.N(shade(v/hi)))
 	}
 	sy := top + 7*(size+gap) + 8
-	d.Text(left, sy+11, o.fmt(total)+" in "+itoa(len(values))+" days, active on "+itoa(active), 11, svg.Start, labelColor, 400)
+	d.Text(left, sy+11, o.fmt(total)+" in "+count(len(values))+" days, active on "+count(active), 11, svg.Start, labelColor, 400)
 	drawScale(d, w-120, sy, color, "Less", "More")
 
-	alt := o.fmt(total) + " over " + itoa(len(values)) + " days from " + start.Format("Jan 2, 2006") + ", active on " + itoa(active) + " days, busiest day " + o.fmt(hi)
+	alt := o.fmt(total) + " over " + count(len(values)) + " days from " + start.Format("Jan 2, 2006") + ", active on " + count(active) + " days, busiest day " + o.fmt(hi)
 	if title != "" {
 		alt = title + ": " + alt
 	}
@@ -246,7 +246,7 @@ func heatAlt(title string, rows, cols []string, cell func(r, c int) float64, o O
 			}
 		}
 	}
-	parts := []string{itoa(len(rows)) + " rows by " + itoa(len(cols)) + " columns, total " + o.fmt(total)}
+	parts := []string{count(len(rows)) + " rows by " + count(len(cols)) + " columns, total " + o.fmt(total)}
 	if br >= 0 {
 		parts = append(parts, "highest "+o.fmt(best)+" at "+rows[br]+", "+cols[bc])
 	}
@@ -257,6 +257,7 @@ func heatAlt(title string, rows, cols []string, cell func(r, c int) float64, o O
 	return s
 }
 
-func itoa(n int) string {
+// count writes n with thousands separators.
+func count(n int) string {
 	return formatValue(float64(n), Integer, "", "")
 }

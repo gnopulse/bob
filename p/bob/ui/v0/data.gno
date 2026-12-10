@@ -34,8 +34,6 @@ func (s Stat) String() string {
 
 // body is the stat without its frame.
 func (s Stat) body() string {
-	// Two lines: the value, then the label with its change. A third line
-	// for the change made a row of stats a full screen tall on a phone.
 	var top []string
 	label := ""
 	if s.Href != "" {
@@ -75,8 +73,8 @@ func (s Stat) body() string {
 	if v == "" {
 		v = "—"
 	}
-	// The value comes first and its label right under it, so on a phone,
-	// where the stats stack, each label sits with its own number.
+	// Two lines, the value over its label and change, so stacked stats
+	// stay short on a phone.
 	out := "# " + v
 	if len(top) > 0 {
 		out += "\n\n" + strings.Join(top, " · ")
@@ -84,9 +82,7 @@ func (s Stat) body() string {
 	return out
 }
 
-// Stats lays stat cards out in a row: three to a row, four as two by two.
-// On a phone gnoweb stacks the cards; each is two lines, the value with its
-// label under it, so a stack stays short.
+// Stats lays stat cards out three to a row, or four as two by two.
 func Stats(stats ...Stat) string {
 	if len(stats) == 0 {
 		return ""

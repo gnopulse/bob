@@ -6,6 +6,7 @@
 package bricks
 
 import (
+	"strconv"
 	"chain/runtime"
 	"strings"
 	"time"
@@ -222,11 +223,7 @@ func reindex(addr address) {
 // balanceKey sorts by descending balance, then by address.
 func balanceKey(bal int64, addr address) string {
 	inv := int64(9_000_000_000_000_000_000) - bal
-	s := itoa(inv)
-	for len(s) < 19 {
-		s = "0" + s
-	}
-	return s + ":" + addr.String()
+	return zeroPad(strconv.FormatInt(inv, 10), 19) + ":" + addr.String()
 }
 
 // dayOf returns the counts of the day containing unix.
@@ -263,11 +260,14 @@ func record(kind string, from, to address, amount, now int64) {
 
 // seqKey orders events by id as strings.
 func seqKey(id int) string {
-	s := itoa(int64(id))
-	for len(s) < 12 {
-		s = "0" + s
+	return zeroPad(strconv.Itoa(id), 12)
+}
+
+func zeroPad(s string, n int) string {
+	if len(s) >= n {
+		return s
 	}
-	return s
+	return strings.Repeat("0", n-len(s)) + s
 }
 
 // latest returns up to n events, newest first, skipping the first skip.
@@ -291,9 +291,9 @@ func latest(skip, n int, keep func(Event) bool) []Event {
 func waitText(sec int64) string {
 	m := (sec + 59) / 60
 	if m >= 60 {
-		return itoa(m/60) + "h " + itoa(m%60) + "m"
+		return strconv.FormatInt(m/60, 10) + "h " + strconv.FormatInt(m%60, 10) + "m"
 	}
-	return itoa(m) + "m"
+	return strconv.FormatInt(m, 10) + "m"
 }
 
 func checkErr(err error) {
@@ -302,24 +302,3 @@ func checkErr(err error) {
 	}
 }
 
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
-}

@@ -155,8 +155,8 @@ func holdersTable(req ui.Request, sortBy string, desc bool, offset, count int) s
 		if ts := TotalSupply(); ts > 0 {
 			share = float64(bal) / float64(ts)
 		}
-		// No rank column: the table sorts by address too, and three columns
-		// keep the identicon chips full size on a phone.
+		// No rank column: the table also sorts by address, and three
+		// columns keep the chips full size on a phone.
 		rows = append(rows, []string{
 			holderLink(a.String()),
 			ui.Amount(bal, Decimals),
@@ -425,14 +425,14 @@ func plainPage() string {
 	var b strings.Builder
 	b.WriteString("# BRICK\n\n")
 	b.WriteString("Name: Brick  \nSymbol: BRICK  \nDecimals: 6  \n")
-	b.WriteString("Total supply: " + itoa(TotalSupply()) + "  \n")
-	b.WriteString("Holders: " + itoa(int64(Holders())) + "  \n")
-	b.WriteString("Claims: " + itoa(int64(totalClaims)) + "  \nTransfers: " + itoa(int64(totalTransfers)) + "\n\n")
+	b.WriteString("Total supply: " + strconv.FormatInt(TotalSupply(), 10) + "  \n")
+	b.WriteString("Holders: " + strconv.Itoa(Holders()) + "  \n")
+	b.WriteString("Claims: " + strconv.Itoa(totalClaims) + "  \nTransfers: " + strconv.Itoa(totalTransfers) + "\n\n")
 	b.WriteString("To claim, call Claim. To send, call Transfer(to, amount).\n\n")
 	b.WriteString("## Holders\n\n")
 	byBalance.IterateByOffset(0, 10, func(_ string, v any) bool {
 		a := v.(address)
-		b.WriteString("- " + a.String() + ": " + itoa(Token.BalanceOf(a)) + "\n")
+		b.WriteString("- " + a.String() + ": " + strconv.FormatInt(Token.BalanceOf(a), 10) + "\n")
 		return false
 	})
 	b.WriteString("\n[Back to the Bob version](" + ui.RealmURL(pkgPath) + ")\n")

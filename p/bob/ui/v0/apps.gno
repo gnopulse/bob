@@ -20,8 +20,8 @@ type Record struct {
 	Links   string   // markdown under the fields, e.g. Buttons or links
 }
 
-// Records is a vertical list of records: a phone-friendly alternative to a
-// wide table for transactions, proposals and members. A record with
+// Records is a vertical list of records, an alternative to a wide table
+// that reads well on a phone: transactions, proposals, members. A record with
 // Fields or Links folds open to show them; gnoweb can only show plain text
 // on the folded line, so the summary is text.
 func Records(records ...Record) string {
@@ -138,8 +138,8 @@ type Change struct {
 
 // Changes shows what a proposal or an upgrade would change, field by field,
 // marked Added, Removed, Changed or Same, so a voter sees the effect before
-// signing. All values are plain text. It is a list, not a table: values sit
-// in a card on a proposal, and a table there squeezed them on a phone.
+// signing. All values are plain text. It is a list so that it fits a narrow
+// card on a phone.
 func Changes(changes ...Change) string {
 	var b strings.Builder
 	counts := map[string]int{}
@@ -257,7 +257,7 @@ func (p Proposal) String() string {
 // VoteBar draws yes, no and abstain as one bar, with the totals and, when
 // quorum is set, a marker where the quorum falls and whether it is met.
 func VoteBar(yes, no, abstain, quorum float64) string {
-	const w, barH = 400.0, 14.0 // sits in a card; narrow so its text stays readable on a phone
+	const w, barH = 400.0, 14.0
 	if yes < 0 {
 		yes = 0
 	}
@@ -358,8 +358,8 @@ func Board(lanes ...Lane) string {
 		if len(l.Cards) == 0 {
 			col += Italic("Nothing here") + "\n\n"
 		}
-		// Board cards link by their title only: a button on each made a
-		// lane twice as tall on a phone.
+		// Cards link by their title; a button on each would double a
+		// lane's height on a phone.
 		for _, c := range l.Cards {
 			col += c.render(false)
 		}
@@ -373,7 +373,7 @@ func Board(lanes ...Lane) string {
 // Permission is one row of a Permissions panel: who can do what, within
 // what limit, and an optional action to change it.
 type Permission struct {
-	Who    string // markdown, usually a link to an account; a short text link reads best on a phone
+	Who    string // markdown, usually a short link to an account
 	Can    string // text, what they can do ("Change the signing page")
 	Limit  string // markdown, the scope or current value ("up to 50 BRICK")
 	Action string // markdown, a link such as "Revoke"
@@ -383,7 +383,7 @@ type Permission struct {
 // Permissions lists who can do what in a realm, so a user can see the
 // powers before trusting it: the owner's rights, what anyone can do, what
 // spenders were approved, and what nobody can do. The Kind sets the icon.
-// It is a list, not a table, so it wraps cleanly on a phone.
+// It is a list, so it wraps on a phone.
 func Permissions(perms ...Permission) string {
 	var b strings.Builder
 	for _, p := range perms {

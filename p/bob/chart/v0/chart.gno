@@ -105,7 +105,7 @@ func bucketNote(n, shown int, o Options) string {
 	if o.Sum {
 		how = "adds up"
 	}
-	return " Each point " + how + " about " + itoa((n+shown-1)/shown) + " values, labeled by the last."
+	return " Each point " + how + " about " + count((n+shown-1)/shown) + " values, labeled by the last."
 }
 
 func (o Options) fmt(v float64) string {

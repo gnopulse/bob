@@ -90,7 +90,7 @@ func Tracker(title string, ticks []Tick, o Options) string {
 		if counts[s] == 0 {
 			continue
 		}
-		t := itoa(counts[s]) + " " + stateName(s)
+		t := count(counts[s]) + " " + stateName(s)
 		parts = append(parts, t)
 		if s == Unknown {
 			d.Rect(x, ky-9, 10, 10, 2, svg.Grid, "fill-opacity", "0.4")
@@ -100,9 +100,9 @@ func Tracker(title string, ticks []Tick, o Options) string {
 		d.Text(x+14, ky, t, fontSize, svg.Start, labelColor, 400)
 		x += 14 + svg.TextWidth(t, fontSize) + 14
 	}
-	alt := itoa(len(ticks)) + " intervals from " + first + " to " + last + ": " + strings.Join(parts, ", ")
+	alt := count(len(ticks)) + " intervals from " + first + " to " + last + ": " + strings.Join(parts, ", ")
 	if run, at := longestRun(ticks, Down); run > 0 {
-		alt += "; longest outage " + itoa(run) + " from " + oneLine(ticks[at].Label)
+		alt += "; longest outage " + count(run) + " from " + oneLine(ticks[at].Label)
 	}
 	if title != "" {
 		alt = title + ": " + alt

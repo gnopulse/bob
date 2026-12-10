@@ -23,7 +23,7 @@
     el.className = "status" + (kind ? " " + kind : "");
   }
 
-  // rpc runs an ABCI query and returns the decoded data, or throws with the
+  // abci runs an ABCI query and returns the decoded data, or throws with the
   // chain's error message.
   async function abci(path, data) {
     const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: data ? btoa(data) : "" } };

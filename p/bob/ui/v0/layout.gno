@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"gno.land/p/nt/markdown/sanitize/v0"
@@ -124,7 +125,7 @@ func NumberedList(items ...string) string {
 			continue
 		}
 		n++
-		b.WriteString(itoa(n) + ". " + escapeListStart(it) + "\n")
+		b.WriteString(strconv.Itoa(n) + ". " + escapeListStart(it) + "\n")
 	}
 	if b.Len() == 0 {
 		return ""
@@ -181,8 +182,8 @@ func Grid(perRow int, cells ...string) string {
 	}
 	var b strings.Builder
 	for i := 0; i < len(cells); i += perRow {
-		// The last row is not padded with empty cells: on a phone gnoweb
-		// stacks columns, and an empty one leaves a blank gap.
+		// No padding cells: gnoweb stacks columns on a phone, and an
+		// empty one leaves a gap.
 		end := i + perRow
 		if end > len(cells) {
 			end = len(cells)
@@ -310,6 +311,3 @@ func escapeListStart(s string) string {
 	return s
 }
 
-func itoa(n int) string {
-	return Number(int64(n))
-}

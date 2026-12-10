@@ -1,6 +1,7 @@
 package chart
 
 import (
+	"strconv"
 	"encoding/base64"
 	"math"
 	"strings"
@@ -340,7 +341,7 @@ func TestLimitsAndAggregation(t *testing.T) {
 	labels := make([]string, 30)
 	vals := make([]float64, 30)
 	for i := range labels {
-		labels[i] = "d" + itoa(i+1)
+		labels[i] = "d" + strconv.Itoa(i+1)
 		vals[i] = 1
 	}
 	// MaxPoints 1 no longer turns the limit off: it means the minimum, 2.
@@ -356,7 +357,7 @@ func TestLimitsAndAggregation(t *testing.T) {
 	// Series past the cap are dropped.
 	many := make([]Series, 20)
 	for i := range many {
-		many[i] = Series{Name: "s" + itoa(i), Values: []float64{1, 2}}
+		many[i] = Series{Name: "s" + strconv.Itoa(i), Values: []float64{1, 2}}
 	}
 	ml := altOf(t, Line("m", []string{"a", "b"}, many, Options{}))
 	uassert.True(t, strings.Contains(ml, "s11"))
@@ -380,7 +381,7 @@ func TestSegments(t *testing.T) {
 	uassert.True(t, strings.Contains(alt, "Total 40: Yes 30 (75%), No 10 (25%)"), alt)
 	var many []Point
 	for i := 0; i < 10; i++ {
-		many = append(many, Point{"p" + itoa(i), float64(i + 1)})
+		many = append(many, Point{"p" + strconv.Itoa(i), float64(i + 1)})
 	}
 	m := altOf(t, Segments("", many, Options{}))
 	uassert.True(t, strings.Contains(m, "p9 10"), m)

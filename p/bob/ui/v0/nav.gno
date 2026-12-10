@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"gno.land/p/nt/markdown/sanitize/v0"
@@ -176,9 +177,9 @@ func Pager(current, total int, link func(page int) string) string {
 			nums = append(nums, "…")
 		}
 		if p == current {
-			nums = append(nums, "**"+itoa(p)+"**")
+			nums = append(nums, "**"+strconv.Itoa(p)+"**")
 		} else {
-			nums = append(nums, Link(itoa(p), link(p)))
+			nums = append(nums, Link(strconv.Itoa(p), link(p)))
 		}
 		last = p
 	}

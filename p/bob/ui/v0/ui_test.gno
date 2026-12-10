@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -190,7 +191,7 @@ func TestTabsBreadcrumbPager(t *testing.T) {
 	tabs := Tabs("/r/x:b", Tab{Label: "A", Href: "/r/x:a"}, Tab{Label: "B", Href: "/r/x:b"})
 	eq(t, "Tabs", tabs, `<gno-button href="/r/x:a" label="A" variant="outline" /> <gno-button href="/r/x:b" label="B" />`+"\n\n")
 	eq(t, "Breadcrumb", Breadcrumb(Crumb{"Home", "/r/x"}, Crumb{"Docs", ""}), "[Home](/r/x) / **Docs**\n\n")
-	link := func(p int) string { return "/r/x?page=" + itoa(p) }
+	link := func(p int) string { return "/r/x?page=" + strconv.Itoa(p) }
 	eq(t, "Pager single", Pager(1, 1, link), "")
 	p := Pager(5, 10, link)
 	has(t, "Pager", p, "[1](/r/x?page=1) · … · [3](/r/x?page=3)", "**5**", "[7](/r/x?page=7) · … · [10](/r/x?page=10)", "← Previous", "Next →")
