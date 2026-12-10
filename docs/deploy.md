@@ -30,7 +30,7 @@ Packages first, each after the ones it imports:
 ```bash
 gnokey maketx addpkg \
   -pkgdir build/<ns>/p/<ns>/svg/v0 -pkgpath gno.land/p/<ns>/svg/v0 \
-  -gas-fee 200000ugnot -gas-wanted 200000000 \
+  -gas-fee 400000ugnot -gas-wanted 400000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land \
   -broadcast <key>
 ```
@@ -45,19 +45,19 @@ The deployer becomes the owner of both realms (the address that may call `SetSig
 
 ## Costs
 
-Measured by deploying a renamed build to a local gnodev with mainnet's prices (storage 100 ugnot per byte, gas 1 ugnot per 1,000), gno v1.8.1, 2026-12-09:
+Measured by deploying a renamed build to a local gnodev with mainnet's storage price (100 ugnot per byte), gno v1.8.1, 2026-12-10, after the GovDAO page, permissions and app components were added:
 
 | Package | Gas used | Locked and spent |
 | --- | ---: | ---: |
-| svg | 18.9M | 2.93 GNOT |
-| ui | 67.6M | 8.76 GNOT |
-| chart | 42.4M | 4.88 GNOT |
-| action | 33.1M | 4.03 GNOT |
-| bricks | 54.9M | 6.84 GNOT |
-| gallery | 86.8M | 8.84 GNOT |
-| **Total** | | **36.3 GNOT** |
+| svg | 19.0M | 2.93 GNOT |
+| ui | 91.3M | 10.41 GNOT |
+| chart | 65.4M | 6.70 GNOT |
+| action | 34.1M | 4.03 GNOT |
+| bricks | 68.7M | 7.62 GNOT |
+| gallery | 164.2M | 11.70 GNOT |
+| **Total** | | **43.4 GNOT** |
 
-The totals include a 1 GNOT fee per transaction from the measuring run; with the 0.2 GNOT fee above, a full deploy needs about 31 GNOT. Most of it is the storage deposit, which stays locked with the code. A gas limit of 200M leaves more than twice the headroom of the largest package.
+The totals include a 1 GNOT fee per transaction from the measuring run; with the 0.4 GNOT fee above, a full deploy needs about 40 GNOT. Have 45 to be safe. Most of it is the storage deposit, which stays locked with the code. The gallery is the largest at 164M gas, so the 400M limit above leaves more than twice its need.
 
 After deploying, a BRICK claim used 12.5M gas, under the 50M the demo's buttons ask for.
 

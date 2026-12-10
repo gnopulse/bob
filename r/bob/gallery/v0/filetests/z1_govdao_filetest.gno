@@ -28,8 +28,9 @@ func main(cur realm) {
 	println(strings.Contains(page, "Latest proposal"), strings.Contains(page, "MustVoteOnProposalSimple"))
 	println(strings.Contains(page, "#0 Fund the docs sprint"), strings.Contains(page, "Pay two writers for a month"))
 	println(strings.Contains(page, "<b>"), strings.Contains(page, "Details follow"))
-	println(strings.Contains(page, "Validator changes: 1 added or set, 1 removed"), strings.Contains(page, "`power 4`"), strings.Contains(page, "not-an-address"))
+	println(strings.Contains(page, "Proposed validator changes: 1 added or set, 1 removed"), strings.Contains(page, "`power 4`"), strings.Contains(page, "not-an-address"))
 	println(strings.Contains(page, "/r/gov/dao:2/votes"))
+	println(strings.Count(page, "Fund the docs sprint"))
 }
 
 // Output:
@@ -39,3 +40,4 @@ func main(cur realm) {
 // false false
 // true true false
 // true
+// 1

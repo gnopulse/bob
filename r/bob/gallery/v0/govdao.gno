@@ -219,7 +219,7 @@ func govdaoExample(req ui.Request) (out string) {
 
 	out = ui.Page(
 		ui.Title("GovDAO, live", "The real GovDAO of this chain, read by this realm's Render as you load the page. Nothing here is made up."),
-		ui.FoldedAlert(ui.Note, "What this page adds, and what stays on GovDAO's page", "GovDAO's own page lists every proposal with its status. This page reads the same proposals and adds what they changed and how voting is set up. Vote tallies, results and members are kept inside GovDAO, out of reach of another realm, so those link to "+ui.Link("GovDAO", "/r/gov/dao")+" and its "+ui.Link("memberstore", "/r/gov/dao/memberstore/v0")+"."),
+		ui.FoldedAlert(ui.Note, "What this page adds, and what stays on GovDAO's page", "GovDAO's own page lists every proposal with its status. This page reads the same proposals and adds the validator changes each one proposes, as written in its description, and how voting is set up. Whether a change was carried out shows on GovDAO's page and in the validator set below. Vote tallies, results and members are kept inside GovDAO, out of reach of another realm, so those link to "+ui.Link("GovDAO", "/r/gov/dao")+" and its "+ui.Link("memberstore", "/r/gov/dao/memberstore/v0")+"."),
 		ui.Stats(
 			ui.Stat{Label: "Proposals", Icon: "document", Value: ui.Number(int64(n)), Note: "since genesis"},
 			ui.Stat{Label: "Authors", Icon: "users", Value: ui.Number(int64(len(authors))), Note: scope},
@@ -256,9 +256,15 @@ func govdaoExample(req ui.Request) (out string) {
 }
 
 func govProposals(req ui.Request, n int) string {
-	pages := (n + govPerPage - 1) / govPerPage
+	// Page one shows the latest proposal as a card, then every page lists
+	// govPerPage of the earlier ones, newest first, with no overlap.
+	earlier := n - 1
+	pages := (earlier + govPerPage - 1) / govPerPage
+	if pages < 1 {
+		pages = 1
+	}
 	page := req.Int("page", 1, 1, pages)
-	top := n - 1 - (page-1)*govPerPage // newest first
+	top := n - 2 - (page-1)*govPerPage
 
 	var b strings.Builder
 	if page == 1 {
@@ -283,10 +289,9 @@ func govProposals(req ui.Request, n int) string {
 		}
 		if len(ups) > 0 {
 			card.Details = updatesTable(ups)
-			card.DetailsTitle = "Validator changes: " + updatesSummary(ups)
+			card.DetailsTitle = "Proposed validator changes: " + updatesSummary(ups)
 		}
 		b.WriteString(ui.Section("Latest proposal", card.String()))
-		top--
 	}
 
 	var recs []ui.Record
@@ -300,7 +305,7 @@ func govProposals(req ui.Request, n int) string {
 		links := ui.Paragraph(firstParagraph(p.Description(), 600))
 		if ups := validatorUpdates(p.Description()); len(ups) > 0 {
 			kind, k = "Validators", ui.Warning
-			fields = append(fields, "Validator changes", ui.Text(updatesSummary(ups)))
+			fields = append(fields, "Proposed validator changes", ui.Text(updatesSummary(ups)))
 			links += updatesTable(ups)
 		}
 		recs = append(recs, ui.Record{
@@ -343,7 +348,7 @@ func govValidators(set []pvals.Validator, power uint64) string {
 		table += ui.Paragraph("Showing the 25 largest of " + strconv.Itoa(len(sorted)) + ".")
 	}
 	return ui.Section("Validator set",
-		ui.Paragraph("Who signs blocks now. Most GovDAO proposals so far add or remove validators, so this is the set they shaped."),
+		ui.Paragraph("Who signs blocks now. Most GovDAO proposals so far propose adding or removing validators; this is the set as it stands."),
 		chart.Segments("Voting power", pts, chart.Options{}),
 		table,
 	)

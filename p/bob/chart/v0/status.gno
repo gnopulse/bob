@@ -40,7 +40,12 @@ func Tracker(title string, ticks []Tick, o Options) string {
 	if title != "" {
 		top = 28
 	}
+	// Gaps shrink when intervals are many and the chart is narrow, so blocks
+	// always keep at least three quarters of their share of the width.
 	gap := 2.0
+	if g := w / float64(len(ticks)) / 4; g < gap {
+		gap = g
+	}
 	bw := (w - gap*float64(len(ticks)-1)) / float64(len(ticks))
 	if bw > 24 {
 		bw = 24

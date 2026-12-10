@@ -393,3 +393,14 @@ func TestBullet(t *testing.T) {
 	uassert.True(t, strings.Contains(altOf(t, Bullet("", 70, 60, 100, Options{})), "target reached"))
 	uassert.Equal(t, "5", altOf(t, Bullet("", 5, 0, 0, Options{})))
 }
+
+func TestTrackerNarrow(t *testing.T) {
+	ticks := make([]Tick, 90)
+	for i := range ticks {
+		ticks[i].State = OK
+	}
+	out := Tracker("", ticks, Options{Width: 160})
+	_, src := decode(t, out)
+	uassert.False(t, strings.Contains(src, `width="-`), "no negative widths at the minimum size")
+	uassert.Equal(t, 90, strings.Count(src, "<rect")-0-strings.Count(src, `height="10"`), "every interval drawn")
+}

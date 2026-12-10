@@ -156,15 +156,16 @@ func signers() int {
 	return len(seen)
 }
 
-// perDay counts notes over the last n days, oldest first.
+// perDay counts notes per UTC calendar day over the last n days, oldest
+// first, so each bar matches its date label.
 func perDay(n int) []chart.Point {
-	now := time.Now().Unix()
+	today := time.Now().Unix() / 86400
 	pts := make([]chart.Point, n)
 	for i := range pts {
-		pts[i].Label = time.Unix(now-int64(n-1-i)*86400, 0).UTC().Format("Jan 2")
+		pts[i].Label = time.Unix((today-int64(n-1-i))*86400, 0).UTC().Format("Jan 2")
 	}
 	for _, nt := range notes {
-		ago := int((now - nt.at) / 86400)
+		ago := int(today - nt.at/86400)
 		if ago >= 0 && ago < n {
 			pts[n-1-ago].Value++
 		}

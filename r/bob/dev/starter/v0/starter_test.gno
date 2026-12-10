@@ -3,6 +3,7 @@ package starter
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPages(t *testing.T) {
@@ -22,5 +23,16 @@ func TestPages(t *testing.T) {
 	}
 	if !strings.Contains(Render("sign?text=hello"), "func=Sign") {
 		t.Error("a valid note gets a sign button")
+	}
+}
+
+func TestPerDayCalendar(t *testing.T) {
+	saved := notes
+	defer func() { notes = saved }()
+	midnight := (time.Now().Unix() / 86400) * 86400
+	notes = []note{{at: midnight - 1}, {at: midnight}}
+	pts := perDay(7)
+	if pts[5].Value != 1 || pts[6].Value != 1 {
+		t.Errorf("a note just before midnight UTC counts for yesterday: got %v, %v", pts[5].Value, pts[6].Value)
 	}
 }
