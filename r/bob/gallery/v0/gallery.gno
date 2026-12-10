@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gno.land/p/bob/action/v0"
+	"gno.land/p/bob/chart/v0"
 	"gno.land/p/bob/ui/v0"
 	"gno.land/p/nt/ownable/v0"
 )
@@ -40,8 +41,9 @@ func SetSigner(cur realm, url string) {
 // Owner is the address that may move the signing page.
 func Owner() address { return owner.Owner() }
 
-// Render routes: "" (home), a section slug ("layout", "data", "charts",
-// "actions", "feedback", "text"), "icons" and "playground".
+// Render routes: "" (home), a section slug ("start", "layout", "data",
+// "charts", "actions", "feedback", "text"), "examples[/name]", "icons" and
+// "playground[/component]".
 func Render(path string) string {
 	req := ui.ParseRequest(ui.RealmURL(pkgPath), path)
 	route := req.Route
@@ -50,6 +52,8 @@ func Render(path string) string {
 		return home(req)
 	case route == "icons":
 		return iconsPage(req)
+	case route == "examples" || strings.HasPrefix(route, "examples/"):
+		return examplesPage(req, strings.TrimPrefix(strings.TrimPrefix(route, "examples"), "/"))
 	case route == "playground" || strings.HasPrefix(route, "playground/"):
 		return playground(req, strings.TrimPrefix(strings.TrimPrefix(route, "playground"), "/"))
 	}
@@ -82,6 +86,7 @@ func nav(req ui.Request, active string) string {
 		tabs = append(tabs, ui.Tab{Label: s.title, Href: req.Path(s.slug)})
 	}
 	tabs = append(tabs,
+		ui.Tab{Label: "Examples", Href: req.Path("examples")},
 		ui.Tab{Label: "Icons", Href: req.Path("icons")},
 		ui.Tab{Label: "Playground", Href: req.Path("playground")},
 	)
@@ -101,6 +106,8 @@ func titleOf(slug string) string {
 		return "Icons"
 	case "playground":
 		return "Playground"
+	case "examples":
+		return "Examples"
 	}
 	for _, s := range sections() {
 		if s.slug == slug {
@@ -111,33 +118,42 @@ func titleOf(slug string) string {
 }
 
 func home(req ui.Request) string {
-	var cards []ui.Card
+	var kit []ui.Card
 	for _, s := range sections() {
-		cards = append(cards, ui.Card{Icon: s.icon, Title: s.title, Href: req.Path(s.slug), Body: ui.Text(s.intro)})
+		kit = append(kit, ui.Card{Icon: s.icon, Title: s.title, Href: req.Path(s.slug), Body: ui.Text(s.intro)})
 	}
-	cards = append(cards,
+	kit = append(kit,
 		ui.Card{Icon: "grid", Title: "Icons", Href: req.Path("icons"), Body: ui.Text("All 497 icons gnoweb can draw, searchable, with their names.")},
 		ui.Card{Icon: "edit", Title: "Playground", Href: req.Path("playground"), Body: ui.Text("Try a component with your own values and copy the code.")},
 	)
+	var examples []ui.Card
+	for _, e := range examplePages() {
+		examples = append(examples, ui.Card{Icon: e.icon, Title: e.title, Href: req.Path("examples/" + e.slug), Body: ui.Text(e.intro)})
+	}
 	return ui.Page(
 		nav(req, ""),
 		ui.Hero("Bob builds realm pages",
-			"A UI kit for gno.land. Stat cards, tables, charts, badges and buttons that open a wallet, all drawn by your realm's Render, with nothing to host.",
-			ui.Button("Get started", req.Path("start")),
-			ui.Button("See the demo app", bricksURL(""), ui.Outline),
+			"A UI kit for gno.land. Stat cards, charts, tables, leaderboards and buttons that open a wallet, all drawn by your realm's Render, with nothing to host.",
+			ui.Button("See the examples", req.Path("examples")),
 			ui.Button("Open the playground", req.Path("playground"), ui.Outline),
+			ui.Button("Get started", req.Path("start"), ui.Outline),
 		),
+		ui.Section("This is a realm page",
+			ui.Paragraph("Everything below is markdown returned by this realm's Render and drawn by gnoweb. No scripts, no server, no build step."),
+			showcase(),
+			ui.Details("The code for this section", ui.CodeBlock("go", showcaseCode), false),
+		),
+		ui.Section("Whole pages built with Bob", ui.Cards(3, examples...)),
 		ui.Section("Before and after",
 			ui.Columns(
 				ui.Heading(3, "Before")+ui.Paragraph("Most realm pages today are a title and a list of numbers.")+beforeSample(),
 				ui.Heading(3, "After")+ui.Paragraph("The same data, a few lines of Bob later.")+sampleBar(),
 			),
-			afterStats(),
 		),
-		ui.Section("What is in the kit", ui.Cards(3, cards...)),
-		ui.Section("Five lines to a better page",
-			ui.CodeBlock("go", quickStart),
-			ui.Paragraph("Import the packages, return "+ui.Code("ui.Page(...)")+" from Render, and gnoweb does the rest. Every function returns a markdown string, so Bob mixes with whatever your realm already writes."),
+		ui.Section("What is in the kit", ui.Cards(3, kit...)),
+		ui.Section("Try it live",
+			ui.Paragraph(ui.Link("BRICK", bricksURL(""))+" is a free test token whose whole page is built with Bob. Claim some: the button opens a page that checks the call against the chain and hands it to Adena."),
+			ui.Buttons(action.SignButton("Claim 100 BRICK", demoCall("Claim")), ui.Button("Open BRICK", bricksURL(""), ui.Outline)),
 		),
 		ui.Section("Safe by default",
 			ui.List(
@@ -151,29 +167,38 @@ func home(req ui.Request) string {
 	)
 }
 
-const quickStart = `import (
-	"gno.land/p/bob/chart/v0"
-	"gno.land/p/bob/ui/v0"
-)
-
-func Render(path string) string {
-	return ui.Page(
-		ui.Title("My realm", "Numbers that matter"),
-		ui.Stats(ui.Stat{Label: "Holders", Value: "1,234"}, ui.Stat{Label: "Supply", Value: "2.4M"}),
-		chart.Bar("Claims per day", claims, chart.Options{}),
+// showcase is the home page's live sample. Keep showcaseCode in step.
+func showcase() string {
+	days := []string{"Dec 3", "Dec 4", "Dec 5", "Dec 6", "Dec 7", "Dec 8", "Dec 9"}
+	return ui.Stats(
+		ui.Stat{Label: "Holders", Icon: "users", Value: "1,231", Delta: "+48", Trend: ui.Up, Note: "this month"},
+		ui.Stat{Label: "Transfers today", Icon: "send", Value: "312", Delta: "+9%", Trend: ui.Up},
+		ui.Stat{Label: "Supply", Icon: "coins", Value: "1M", Note: "ACRN"},
+	) + ui.Columns(
+		chart.Line("Transfers per day", days, []chart.Series{{Name: "Transfers", Values: []float64{180, 210, 196, 260, 244, 281, 312}}}, chart.Options{Area: true, Width: 440, Height: 220}),
+		chart.Gauge("Rewards paid this week", 4200, 5000, 0, chart.Options{Width: 300, Height: 170, Suffix: " ACRN"}),
+	) + ui.Leaderboard(1,
+		ui.Entry{Addr: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", Name: "treasury", Value: "412,000 ACRN", Score: 412000},
+		ui.Entry{Addr: "g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj", Name: "alice", Value: "238,500 ACRN", Score: 238500},
+		ui.Entry{Addr: "g1manfred47kzduec920z88wfr64ylksmdcedlf5", Value: "120,400 ACRN", Score: 120400},
 	)
-}`
+}
+
+const showcaseCode = `ui.Stats(
+	ui.Stat{Label: "Holders", Icon: "users", Value: "1,231", Delta: "+48", Trend: ui.Up, Note: "this month"},
+	ui.Stat{Label: "Transfers today", Icon: "send", Value: "312", Delta: "+9%", Trend: ui.Up},
+	ui.Stat{Label: "Supply", Icon: "coins", Value: "1M", Note: "ACRN"},
+) + ui.Columns(
+	chart.Line("Transfers per day", days, []chart.Series{{Name: "Transfers", Values: perDay}}, chart.Options{Area: true}),
+	chart.Gauge("Rewards paid this week", 4200, 5000, 0, chart.Options{Suffix: " ACRN"}),
+) + ui.Leaderboard(1,
+	ui.Entry{Addr: treasury, Name: "treasury", Value: "412,000 ACRN", Score: 412000},
+	ui.Entry{Addr: alice, Name: "alice", Value: "238,500 ACRN", Score: 238500},
+	ui.Entry{Addr: carol, Value: "120,400 ACRN", Score: 120400},
+)`
 
 func beforeSample() string {
 	return "\n**Token: BRICK**  \nHolders: 1234  \nSupply: 2400000  \nClaims today: 87\n\nClaims: Mon 12, Tue 30, Wed 22, Thu 41\n"
-}
-
-func afterStats() string {
-	return ui.Stats(
-		ui.Stat{Label: "Holders", Icon: "users", Value: "1,234", Delta: "+12%", Trend: ui.Up, Note: "this week"},
-		ui.Stat{Label: "Supply", Icon: "coins", Value: "2.4M", Note: "BRICK"},
-		ui.Stat{Label: "Claims today", Icon: "gift", Value: "87"},
-	)
 }
 
 func footer() string {

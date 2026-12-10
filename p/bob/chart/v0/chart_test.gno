@@ -5,6 +5,9 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
+
+	"gno.land/p/nt/uassert/v0"
 )
 
 // decode returns the alt text and the SVG source of a markdown image.
@@ -298,4 +301,37 @@ func TestIntegerAxisHasWholeSteps(t *testing.T) {
 			t.Errorf("axis missing %q", want)
 		}
 	}
+}
+
+func TestHeatmap(t *testing.T) {
+	out := Heatmap("Activity", []string{"Mon", "Tue"}, []string{"0h", "6h", "12h"}, [][]float64{{1, 5, 2}, {0, 9}}, Options{})
+	alt := altOf(t, out)
+	uassert.True(t, strings.Contains(alt, "Activity: 2 rows by 3 columns, total 17"))
+	uassert.True(t, strings.Contains(alt, "highest 9 at Tue, 6h"))
+	uassert.True(t, strings.Contains(altOf(t, Heatmap("H", nil, nil, nil, Options{})), "no data yet"))
+}
+
+func TestCalendar(t *testing.T) {
+	start := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC) // a Monday
+	vals := make([]float64, 400)
+	vals[399] = 7
+	vals[398] = 3
+	alt := altOf(t, Calendar("Claims", start, vals, Options{}))
+	uassert.True(t, strings.Contains(alt, "10 over 371 days"), alt)
+	uassert.True(t, strings.Contains(alt, "active on 2 days, busiest day 7"))
+}
+
+func TestGauge(t *testing.T) {
+	uassert.True(t, strings.Contains(altOf(t, Gauge("Quorum", 62, 100, 0.5, Options{})), "Quorum: 62%, 62 of 100"))
+	uassert.True(t, strings.Contains(altOf(t, Gauge("", 300, 100, 0, Options{})), "100%"))
+	uassert.True(t, strings.Contains(altOf(t, Gauge("", 5, 0, 0, Options{})), "0%"))
+}
+
+func altOf(t *testing.T, img string) string {
+	t.Helper()
+	alt, src := decode(t, img)
+	if !strings.HasPrefix(src, "<svg") {
+		t.Fatalf("not an svg: %.60s", src)
+	}
+	return alt
 }

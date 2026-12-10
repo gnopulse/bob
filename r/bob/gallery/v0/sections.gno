@@ -22,8 +22,8 @@ func sections() []section {
 	return []section{
 		{slug: "start", title: "Start", icon: "rocket", intro: "Install nothing: import the packages and return a page.", examples: startExamples()},
 		{slug: "layout", title: "Layout", icon: "layout-columns", intro: "Titles, sections, columns, cards, heroes and grids.", examples: layoutExamples()},
-		{slug: "data", title: "Data", icon: "table", intro: "Stat cards, sortable tables, badges, progress bars and steps.", examples: dataExamples()},
-		{slug: "charts", title: "Charts", icon: "chart-bar", intro: "Bar, line, area, donut and sparkline charts drawn on chain.", examples: chartExamples()},
+		{slug: "data", title: "Data", icon: "table", intro: "Stat cards, sortable tables, leaderboards, timelines, badges, progress bars and steps.", examples: dataExamples()},
+		{slug: "charts", title: "Charts", icon: "chart-bar", intro: "Bar, line, area, donut, heatmap, calendar, gauge and sparkline charts drawn on chain.", examples: chartExamples()},
 		{slug: "actions", title: "Actions", icon: "hand", intro: "Buttons that open a wallet, forms, and links to function pages.", examples: actionExamples()},
 		{slug: "feedback", title: "Feedback", icon: "info-circle", intro: "Alerts, folded notes, details and empty states.", examples: feedbackExamples()},
 		{slug: "text", title: "Text and identity", icon: "user", intro: "Safe text, numbers, amounts, addresses and identicons.", examples: textExamples()},
@@ -259,6 +259,40 @@ func dataExamples() []example {
 			},
 		},
 		{
+			title: "Leaderboard",
+			note:  "Medals for the top three, identicons for addresses, and a bar against the leader. Pass a later start rank for page two.",
+			code: `ui.Leaderboard(1,
+	ui.Entry{Addr: "g1jg8m…sqf5", Name: "alice", Value: "1,204 BRICK", Score: 1204},
+	ui.Entry{Addr: "g1us84…njlj", Value: "880 BRICK", Score: 880},
+	ui.Entry{Name: "carol", Value: "312 BRICK", Score: 312},
+	ui.Entry{Name: "dave", Value: "95 BRICK", Score: 95},
+)`,
+			demo: func(ui.Request) string {
+				return ui.Leaderboard(1,
+					ui.Entry{Addr: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", Name: "alice", Value: "1,204 BRICK", Score: 1204},
+					ui.Entry{Addr: "g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj", Value: "880 BRICK", Score: 880},
+					ui.Entry{Name: "carol", Value: "312 BRICK", Score: 312},
+					ui.Entry{Name: "dave", Value: "95 BRICK", Score: 95},
+				)
+			},
+		},
+		{
+			title: "Timeline",
+			note:  "Events with an icon for their kind: proposals, releases, incidents, milestones.",
+			code: `ui.Timeline(
+	ui.Event{Title: "Proposal 4 passed", When: "Dec 8", Text: "Claims rise to 100 BRICK.", Kind: ui.Success},
+	ui.Event{Title: "Faucet paused", When: "Dec 6", Text: "For one hour, during an upgrade.", Kind: ui.Warning},
+	ui.Event{Title: "BRICK launched", When: "Dec 1", Kind: ui.Info, Icon: "rocket"},
+)`,
+			demo: func(ui.Request) string {
+				return ui.Timeline(
+					ui.Event{Title: "Proposal 4 passed", When: "Dec 8", Text: "Claims rise to 100 BRICK.", Kind: ui.Success},
+					ui.Event{Title: "Faucet paused", When: "Dec 6", Text: "For one hour, during an upgrade.", Kind: ui.Warning},
+					ui.Event{Title: "BRICK launched", When: "Dec 1", Kind: ui.Info, Icon: "rocket"},
+				)
+			},
+		},
+		{
 			title: "Badges, pills and status",
 			note:  "A group of badges is drawn as one image, so they sit on one line.",
 			code: `ui.Badges(ui.B("Live", ui.Success), ui.B("Beta", ui.Info), ui.B("Paused", ui.Warning), ui.B("Failed", ui.Caution))
@@ -339,6 +373,43 @@ chart.HBar("Top realms by calls", points, chart.Options{Format: chart.Integer})`
 				return ui.Columns(
 					chart.Donut("Supply by holder", []chart.Point{{"Treasury", 400000}, {"alice", 120000}, {"bob", 90000}, {"Others", 60000}}, chart.Options{Width: 420}),
 					chart.HBar("Top realms by calls", []chart.Point{{"r/gnoswap/router", 48210}, {"r/bob/bricks", 21400}, {"r/sys/users", 4100}}, chart.Options{Width: 420, Format: chart.Integer}),
+				)
+			},
+		},
+		{
+			title: "Heatmap",
+			note:  "Shades a grid of values in four levels: activity by weekday and hour, volume by pool and day.",
+			code: `chart.Heatmap("Transfers by weekday and hour", weekdays, hours, counts, chart.Options{Format: chart.Integer})`,
+			demo: func(ui.Request) string {
+				rows := []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+				cols := []string{"0h", "3h", "6h", "9h", "12h", "15h", "18h", "21h"}
+				vals := [][]float64{{1, 0, 2, 8, 12, 15, 11, 4}, {0, 1, 3, 9, 14, 18, 12, 5}, {1, 0, 2, 7, 13, 16, 10, 6}, {2, 1, 2, 10, 15, 20, 14, 7}, {1, 0, 1, 6, 11, 13, 16, 9}, {3, 2, 0, 2, 5, 7, 9, 8}, {2, 1, 0, 1, 4, 6, 7, 5}}
+				return chart.Heatmap("Transfers by weekday and hour", rows, cols, vals, chart.Options{Format: chart.Integer})
+			},
+		},
+		{
+			title: "Activity calendar",
+			note:  "One square per day, a column per week, like a contribution graph. Pass the first day's date and a value per day; the last 53 weeks are drawn.",
+			code: `chart.Calendar("Claims per day", firstDay, perDay, chart.Options{Format: chart.Integer})`,
+			demo: func(ui.Request) string {
+				vals := make([]float64, 182)
+				for i := range vals {
+					if i%7 != 5 && i%11 != 3 {
+						vals[i] = float64((i*37)%13 + i/20)
+					}
+				}
+				return chart.Calendar("Claims per day", exampleEnd.AddDate(0, 0, -181), vals, chart.Options{Format: chart.Integer})
+			},
+		},
+		{
+			title: "Gauge",
+			note:  "A half ring for a single ratio: quorum, capacity, a health score. Below the warn ratio it turns orange.",
+			code: `chart.Gauge("Quorum", 58, 60, 0.95, chart.Options{Suffix: " votes"})
+chart.Gauge("Disk used", 412, 500, 0, chart.Options{Suffix: " GB"})`,
+			demo: func(ui.Request) string {
+				return ui.Columns(
+					chart.Gauge("Quorum", 58, 60, 0.95, chart.Options{Suffix: " votes"}),
+					chart.Gauge("Disk used", 412, 500, 0, chart.Options{Suffix: " GB"}),
 				)
 			},
 		},

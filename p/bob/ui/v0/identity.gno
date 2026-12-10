@@ -42,8 +42,12 @@ func drawIdenticon(d *svg.Doc, seed string, x, y, size float64) {
 }
 
 // Address shows a gno address as an identicon beside the shortened
-// address, one image linked to the account's page (/u/address). A string
-// that is not a valid g1 address is shown as plain text.
+// address, drawn as one image. A string that is not a valid g1 address is
+// shown as plain text.
+//
+// The image is not a link: gnoweb puts its own icon after every link to a
+// user or another realm, and after a block image that icon lands on top of
+// the identicon. Link the address yourself next to it if you need to.
 func Address(addr string) string {
 	return User(addr, "")
 }
@@ -67,7 +71,6 @@ func User(addr, name string) string {
 	w := size + gap + ceil(svg.TextWidth(label, 13))
 	d := svg.New(w, 22)
 	drawIdenticon(d, a, 0, 2, size)
-	// Teal reads as a link on both themes, like gnoweb's own link color.
-	d.Text(size+gap, 15.5, label, 13, svg.Start, svg.Teal, 600)
-	return "[" + d.Image(label) + "](/u/" + a + ")"
+	d.Text(size+gap, 15.5, label, 13, svg.Start, svg.Ink, 600)
+	return d.Image(label)
 }

@@ -241,11 +241,14 @@ func TestBadges(t *testing.T) {
 func TestIdentity(t *testing.T) {
 	addr := "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
 	a := Address(addr)
-	has(t, "Address", a, "[![g1jg8m…sqf5](data:image/svg+xml;base64,", ")](/u/"+addr+")")
+	has(t, "Address", a, "![g1jg8m…sqf5](data:image/svg+xml;base64,")
+	if strings.Contains(a, "/u/") {
+		t.Error("address chips must not be links")
+	}
 	eq(t, "Address bad", Address("not an address"), "not an address")
 	hasNot(t, "Address inject", Address("g1x](javascript:alert(1))"), "](javascript")
 	u := User(addr, "Alice")
-	has(t, "User", u, "[![Alice](data:image/svg+xml;base64,", ")](/u/"+addr+")")
+	has(t, "User", u, "![Alice](data:image/svg+xml;base64,")
 	if Identicon("a", 16) == Identicon("b", 16) {
 		t.Error("identicons should differ")
 	}

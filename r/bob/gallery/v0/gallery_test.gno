@@ -8,7 +8,10 @@ import (
 )
 
 func TestEveryPageRenders(t *testing.T) {
-	routes := []string{"", "icons", "icons?q=arrow&page=1", "icons?q=zzzz", "playground", "nope"}
+	routes := []string{"", "icons", "icons?q=arrow&page=1", "icons?q=zzzz", "playground", "nope", "examples", "examples/nope", "examples/dao?vote=yes"}
+	for _, e := range examplePages() {
+		routes = append(routes, "examples/"+e.slug)
+	}
 	for _, s := range sections() {
 		routes = append(routes, s.slug)
 	}
@@ -45,7 +48,7 @@ func TestEveryExampleHasCodeAndDemo(t *testing.T) {
 }
 
 func TestColumnsAreNotNested(t *testing.T) {
-	for _, r := range []string{"", "layout", "charts", "data"} {
+	for _, r := range []string{"", "layout", "charts", "data", "examples/token", "examples/dao", "examples/status"} {
 		depth, max := 0, 0
 		for _, line := range strings.Split(Render(r), "\n") {
 			switch strings.TrimSpace(line) {
@@ -116,4 +119,15 @@ func TestSignButtonsPointAtBricks(t *testing.T) {
 	page := Render("actions")
 	uassert.True(t, strings.Contains(page, "pkg=gno.land%2Fr%2Fbob%2Fbricks%2Fv0"))
 	uassert.True(t, strings.Contains(page, "func=Claim"))
+}
+
+func TestExamples(t *testing.T) {
+	dao := Render("examples/dao?vote=no")
+	uassert.True(t, strings.Contains(dao, "In a real DAO"))
+	uassert.True(t, strings.Contains(dao, "-func Vote"))
+	uassert.False(t, strings.Contains(Render("examples/dao?vote=evil"), "In a real DAO"))
+	uassert.True(t, strings.Contains(Render("examples/token"), "made up"), "examples say their data is made up")
+	uassert.True(t, strings.Contains(Render("examples/nope"), "No such example"))
+	// The data is fixed: two renders match.
+	uassert.Equal(t, Render("examples/token"), Render("examples/token"))
 }

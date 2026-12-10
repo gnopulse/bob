@@ -154,10 +154,9 @@ func holdersTable(req ui.Request, sortBy string, desc bool, offset, count int) s
 		}
 		rows = append(rows, []string{
 			strconv.Itoa(rank),
-			ui.User(a.String(), ""),
+			holderLink(a.String()),
 			ui.Amount(bal, Decimals),
-			ui.Percent(share, 1),
-			ui.Number(int64(ClaimsOf(a))),
+			ui.Percent(share, 0),
 		})
 	}
 	switch {
@@ -176,7 +175,6 @@ func holdersTable(req ui.Request, sortBy string, desc bool, offset, count int) s
 			{Title: "Holder", SortKey: "address"},
 			{Title: "Balance", Align: ui.Right, SortKey: "balance"},
 			{Title: "Share", Align: ui.Right},
-			{Title: "Claims", Align: ui.Right},
 		},
 		Rows:   rows,
 		Empty:  "Nobody holds BRICK yet. Claim some to be first.",
@@ -354,6 +352,13 @@ func activityPage(req ui.Request) string {
 	)
 }
 
+// holderLink is an address chip linked to its account page here. A link
+// inside this realm's own namespace gets no gnoweb link icon, so the chip
+// stays clean.
+func holderLink(addr string) string {
+	return "[" + ui.User(addr, "") + "](" + ui.RealmURL(pkgPath) + ":account?addr=" + addr + ")"
+}
+
 func eventsTable(evs []Event, empty string) string {
 	now := time.Now().Unix()
 	var rows [][]string
@@ -361,10 +366,10 @@ func eventsTable(evs []Event, empty string) string {
 		from := ui.Italic("faucet")
 		kind := ui.Badge("Claim", ui.Success)
 		if e.Kind == "transfer" {
-			from = ui.User(e.From.String(), "")
+			from = holderLink(e.From.String())
 			kind = ui.Badge("Transfer", ui.Info)
 		}
-		rows = append(rows, []string{kind, from, ui.User(e.To.String(), ""), ui.Amount(e.Amount, Decimals), ui.Ago(now - e.Time)})
+		rows = append(rows, []string{kind, from, holderLink(e.To.String()), ui.Amount(e.Amount, Decimals), ui.Ago(now - e.Time)})
 	}
 	return ui.Table{
 		Columns: []ui.Column{{Title: "Type"}, {Title: "From"}, {Title: "To"}, {Title: "BRICK", Align: ui.Right}, {Title: "When", Align: ui.Right}},

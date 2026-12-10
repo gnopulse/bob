@@ -21,11 +21,11 @@ func Render(path string) string {
 
 | Part | Path | What it is |
 | --- | --- | --- |
-| UI components | `p/bob/ui/v0` | Layout, data, feedback, navigation, text and identity components. Every function returns markdown. |
-| Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline and donut charts, drawn on chain as SVG. |
+| UI components | `p/bob/ui/v0` | Layout, data (stat cards, sortable tables, leaderboards, timelines), feedback, navigation, text and identity components. Every function returns markdown. |
+| Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar and gauge charts, drawn on chain as SVG. |
 | Actions | `p/bob/action/v0` | Sign buttons, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
 | SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
-| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, an icon browser, and a playground. |
+| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, three whole example pages (a token dashboard, a DAO, a network status page), an icon browser, and a playground. |
 | Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, whose whole page is built with Bob. |
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
 
@@ -52,6 +52,7 @@ Realms built with Bob keep the signing page address in a variable their owner ca
 ## Things worth knowing about gnoweb
 
 * Images are blocks: two images never share a line. Bob draws badge groups, status dots and address chips as one image each.
+* gnoweb puts its own icon after every link to a user (`/u/...`) or to another realm, and after a block image it lands on top of the image. Bob's address chips are therefore plain images; link them only to pages in your own namespace, which get no icon (BRICK does this).
 * Columns do not nest. `Stats`, `Cards` and `Grid` are column layouts, so place them outside `ui.Columns`.
 * Images cannot follow the theme switch, so chart colors are picked to read on both the light and the dark background (`scripts/check_palette.py` checks the contrast).
 * Keep stat values short (`2.4M`) and put the unit in `Note`.
