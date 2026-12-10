@@ -22,6 +22,7 @@ func examplePages() []examplePage {
 	return []examplePage{
 		{slug: "token", title: "Token dashboard", icon: "coins", intro: "Holders, transfers by hour, a year of activity, top holders and recent events.", render: tokenExample},
 		{slug: "dao", title: "DAO", icon: "users", intro: "Treasury, a proposal with its vote and what it changes, members and a governance timeline.", render: daoExample},
+		{slug: "govdao", title: "GovDAO, live", icon: "users", intro: "The real GovDAO proposals and validator set of the chain this runs on, with vote buttons that call GovDAO.", render: govdaoExample},
 		{slug: "bounties", title: "Bounty board", icon: "briefcase", intro: "Open, claimed and paid bounties on a board, payouts as records, and where the budget went.", render: bountyExample},
 		{slug: "status", title: "Network status", icon: "chart-line", intro: "Validators, uptime, block times and incidents, the way a status page reads.", render: statusExample},
 	}
@@ -51,9 +52,7 @@ func examplesPage(req ui.Request, slug string) string {
 				nav(req, "examples"),
 				ui.Tabs(req.Path("examples/"+p.slug), tabs...),
 				p.render(req),
-				ui.FoldedAlert(ui.Note, "About this page", "The numbers here are made up to show the layout. "+
-					ui.Link("BRICK", bricksURL(""))+" is a live app whose numbers are real, and the code for this page is in "+
-					ui.Link("examples.gno", ui.RealmURL(pkgPath)+"$source&file=examples.gno")+"."),
+				aboutExample(p.slug),
 				footer(),
 			)
 		}
@@ -416,4 +415,14 @@ func bountyExample(req ui.Request) string {
 			),
 		),
 	)
+}
+
+func aboutExample(slug string) string {
+	if slug == "govdao" {
+		return ui.FoldedAlert(ui.Note, "About this page", "Everything here is read from this chain's GovDAO and validator realms when the page loads. The code is in "+
+			ui.Link("govdao.gno", ui.RealmURL(pkgPath)+"$source&file=govdao.gno")+".")
+	}
+	return ui.FoldedAlert(ui.Note, "About this page", "The numbers here are made up to show the layout. "+
+		ui.Link("BRICK", bricksURL(""))+" is a live app whose numbers are real, and "+ui.Link("GovDAO, live", ui.RealmURL(pkgPath)+":examples/govdao")+" reads the real GovDAO. The code for this page is in "+
+		ui.Link("examples.gno", ui.RealmURL(pkgPath)+"$source&file=examples.gno")+".")
 }

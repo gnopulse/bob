@@ -60,3 +60,7 @@ Measured by deploying a renamed build to a local gnodev with mainnet's prices (s
 The totals include a 1 GNOT fee per transaction from the measuring run; with the 0.2 GNOT fee above, a full deploy needs about 31 GNOT. Most of it is the storage deposit, which stays locked with the code. A gas limit of 200M leaves more than twice the headroom of the largest package.
 
 After deploying, a BRICK claim used 12.5M gas, under the 50M the demo's buttons ask for.
+
+## Chain dependencies
+
+The gallery imports `gno.land/r/gov/dao` and `gno.land/r/sys/validators/v0` for its live GovDAO page, so the target chain must have both. Checked on 2026-12-09: onyx-1 (46 proposals) and gnoland-1 both have them. On a local gnodev, GovDAO starts uninitialized and the page shows its empty state; `gno.land/r/gov/dao/init/v0.InitWithUsers` sets it up on dev chains.

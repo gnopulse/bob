@@ -194,6 +194,7 @@ type Proposal struct {
 	Title        string // text
 	Status       string // text, e.g. "Voting", "Passed"
 	Kind         Kind   // colors the status badge
+	By           string // text, the author, e.g. a short address
 	Ends         string // text, e.g. "in 2 days"
 	Asks         string // text, e.g. "2,500 GNOT"
 	Text         string // text, the description
@@ -219,6 +220,9 @@ func (p Proposal) String() string {
 	var badges []BadgeSpec
 	if p.Status != "" {
 		badges = append(badges, B(p.Status, p.Kind))
+	}
+	if p.By != "" {
+		badges = append(badges, BP("by", p.By, Note))
 	}
 	if p.Ends != "" {
 		badges = append(badges, BP("ends", p.Ends, Note))

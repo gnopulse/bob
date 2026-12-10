@@ -25,7 +25,7 @@ func Render(path string) string {
 | Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar, gauge, uptime tracker, segment bar and bullet charts, drawn on chain as SVG. |
 | Actions | `p/bob/action/v0` | Sign buttons, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
 | SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
-| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, four whole example pages (a token dashboard, a DAO, a bounty board, a network status page), an icon browser, and a playground. |
+| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, five whole example pages (a token dashboard, a DAO, a bounty board, a network status page, and a live page reading the chain's real GovDAO and validator set), an icon browser, and a playground. |
 | Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, transfers and spender approvals, whose whole page is built with Bob. |
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
 | Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
