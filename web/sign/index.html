@@ -7,7 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>Sign a gno.land call · Bob</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="sign.css">
+<!-- Bump v= on every change to the files below, so browsers drop cached copies. -->
+<link rel="stylesheet" href="sign.css?v=2">
 </head>
 <body>
 <main id="app" hidden>
@@ -20,6 +21,11 @@
     <h1>This link cannot be signed</h1>
     <p id="error-text"></p>
     <p class="muted">Nothing was sent to your wallet. Go back to the page you came from.</p>
+  </section>
+
+  <section id="empty" class="card" hidden>
+    <h1>Nothing to sign</h1>
+    <p>This page signs calls for gno.land realm pages. Open it from a Sign button on a realm page; the button puts the call in the link. <a href="https://github.com/gnopulse/bob" id="demo-link" rel="noopener noreferrer">What is Bob?</a></p>
   </section>
 
   <section id="call" class="card" hidden>
@@ -70,7 +76,7 @@
   </footer>
 </main>
 <noscript><p class="card error">This page needs JavaScript to talk to your wallet.</p></noscript>
-<script src="core.js"></script>
-<script src="sign.js"></script>
+<script src="core.js?v=2"></script>
+<script src="sign.js?v=2"></script>
 </body>
 </html>

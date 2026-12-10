@@ -285,6 +285,15 @@
       fail("This page cannot be shown inside another page. Open the link directly.");
       return;
     }
+    if (!window.location.search) {
+      // Opened directly, not from a sign button.
+      if (window.location.hostname === "127.0.0.1") {
+        $("demo-link").href = S.NETWORKS.dev.web + "/r/bob/bricks/v0";
+        $("demo-link").textContent = "Open the local BRICK demo";
+      }
+      show($("empty"));
+      return;
+    }
     const parsed = S.parse(window.location.search);
     if (parsed.error) { fail(parsed.error); return; }
     state.call = parsed.call;
