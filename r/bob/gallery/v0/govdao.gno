@@ -8,6 +8,7 @@ import (
 	"gno.land/p/bob/ui/v0"
 	pvals "gno.land/p/sys/validators/v0"
 	"gno.land/r/gov/dao"
+	"gno.land/r/gov/dao/memberstore/v0"
 	"gno.land/r/sys/users"
 	valset "gno.land/r/sys/validators/v0"
 )
@@ -121,7 +122,14 @@ func validatorUpdates(desc string) []valUpdate {
 	return out
 }
 
+// updatesTable shows the first few updates; long batches end with a count.
 func updatesTable(ups []valUpdate) string {
+	const shown = 8
+	more := ""
+	if len(ups) > shown {
+		more = ui.Paragraph("And " + strconv.Itoa(len(ups)-shown) + " more, listed in the proposal's description.")
+		ups = ups[:shown]
+	}
 	var cs []ui.Change
 	for _, u := range ups {
 		c := ui.Change{Field: govName(u.addr)}
@@ -132,7 +140,7 @@ func updatesTable(ups []valUpdate) string {
 		}
 		cs = append(cs, c)
 	}
-	return ui.Changes(cs...)
+	return ui.Changes(cs...) + more
 }
 
 func updatesSummary(ups []valUpdate) string {
@@ -154,57 +162,97 @@ func updatesSummary(ups []valUpdate) string {
 	return strings.Join(parts, ", ")
 }
 
-func govdaoExample(req ui.Request) string {
-	n := proposalCount()
-	set := valset.GetValidators()
-	var power uint64
-	for _, v := range set {
-		power += v.VotingPower
-	}
+// govScan is how many of the newest proposals the totals look at, so a page
+// load costs the same however long GovDAO's history grows.
+const govScan = 50
 
-	// One pass over the newest proposals for the totals.
+func govdaoExample(req ui.Request) (out string) {
+	// If GovDAO changes in a way this page cannot read, say so instead of
+	// failing the whole page.
+	defer func() {
+		if r := recover(); r != nil {
+			out = ui.Page(
+				ui.Title("GovDAO, live", ""),
+				ui.Alert(ui.Warning, "GovDAO changed in a way this page cannot read", "Open "+ui.Link("GovDAO's own page", "/r/gov/dao")+" instead."),
+			)
+		}
+	}()
+
+	n := proposalCount()
+
+	// Totals from the newest proposals only: author and the realm that built
+	// each one, both cheap reads.
 	kinds := map[string]int{}
 	var kindOrder []string
 	authors := map[address]bool{}
-	valChanges := 0
-	for id := n - 1; id >= 0 && id >= n-300; id-- {
+	scanned := 0
+	for id := n - 1; id >= 0 && scanned < govScan; id-- {
 		p, err := dao.GetProposal(dao.ProposalID(id))
 		if err != nil {
 			continue
 		}
-		ups := validatorUpdates(p.Description())
+		scanned++
 		kind, _ := proposalKind(p.ExecutorCreationRealm())
-		if len(ups) > 0 {
-			kind = "Validators"
-		}
 		if kinds[kind] == 0 {
 			kindOrder = append(kindOrder, kind)
 		}
 		kinds[kind]++
 		authors[p.Author()] = true
-		valChanges += len(ups)
+	}
+	scope := "across all proposals"
+	if scanned < n {
+		scope = "in the latest " + strconv.Itoa(scanned) + " proposals"
 	}
 
-	out := ui.Page(
-		ui.Title("GovDAO, live", "The real GovDAO and validator set of this chain, read by this realm's Render as you load the page. Nothing here is made up."),
-		ui.FoldedAlert(ui.Note, "What this page adds, and what stays on GovDAO's page", "GovDAO's own page lists every proposal with its status. This page reads the same proposals and shows what they did to the validator set, beside the set as it is now. Vote tallies, results and members are kept inside GovDAO, out of reach of another realm, so those link to "+ui.Link("GovDAO", "/r/gov/dao")+" and its "+ui.Link("memberstore", "/r/gov/dao/memberstore/v0")+"."),
+	var tierNames, tierNotes []string
+	var tierRows [][]string
+	memberstore.IterateTiers(func(name string, t memberstore.Tier) bool {
+		tierNames = append(tierNames, name)
+		tierNotes = append(tierNotes, name+" "+ui.Decimal(t.BasePower, 0))
+		tierRows = append(tierRows, []string{ui.Bold(name), ui.Decimal(t.BasePower, 1), ui.Number(int64(t.InvitationPoints))})
+		return len(tierRows) >= 10
+	})
+	impl := "none"
+	if ds := dao.AllowedDAOs(); len(ds) > 0 {
+		impl = strings.TrimPrefix(ds[0], "gno.land/r/gov/dao/")
+	}
+
+	out = ui.Page(
+		ui.Title("GovDAO, live", "The real GovDAO of this chain, read by this realm's Render as you load the page. Nothing here is made up."),
+		ui.FoldedAlert(ui.Note, "What this page adds, and what stays on GovDAO's page", "GovDAO's own page lists every proposal with its status. This page reads the same proposals and adds what they changed and how voting is set up. Vote tallies, results and members are kept inside GovDAO, out of reach of another realm, so those link to "+ui.Link("GovDAO", "/r/gov/dao")+" and its "+ui.Link("memberstore", "/r/gov/dao/memberstore/v0")+"."),
 		ui.Stats(
 			ui.Stat{Label: "Proposals", Icon: "document", Value: ui.Number(int64(n)), Note: "since genesis"},
-			ui.Stat{Label: "Authors", Icon: "users", Value: ui.Number(int64(len(authors)))},
-			ui.Stat{Label: "Validator changes", Icon: "shield", Value: ui.Number(int64(valChanges)), Note: "made by proposals"},
-			ui.Stat{Label: "Validators now", Icon: "chart-bar", Value: ui.Number(int64(len(set))), Note: ui.Number(int64(power)) + " voting power"},
+			ui.Stat{Label: "Authors", Icon: "users", Value: ui.Number(int64(len(authors))), Note: scope},
+			ui.Stat{Label: "Voting tiers", Icon: "chart-bar", Value: ui.Number(int64(len(tierNames))), Note: strings.Join(tierNotes, " · ") + " votes each"},
+			ui.Stat{Label: "Runs on", Icon: "code", Value: impl, Note: "the realm that counts votes"},
 		),
 	)
 	if n == 0 {
 		out += ui.Empty("document", "No GovDAO proposals on this chain yet", "On a local chain GovDAO starts empty. On onyx-1 or gnoland-1 this page lists the real proposals.", ui.Button("Open GovDAO", "/r/gov/dao", ui.Outline))
-		return out + govValidators(set, power)
+	} else {
+		var pts []chart.Point
+		for _, k := range kindOrder {
+			pts = append(pts, chart.Point{Label: k, Value: float64(kinds[k])})
+		}
+		title := "What the proposals were about"
+		if scanned < n {
+			title += ", latest " + strconv.Itoa(scanned)
+		}
+		out += ui.Section(title, chart.Segments("", pts, chart.Options{})) + govProposals(req, n)
 	}
-	var pts []chart.Point
-	for _, k := range kindOrder {
-		pts = append(pts, chart.Point{Label: k, Value: float64(kinds[k])})
+	if len(tierRows) > 0 {
+		out += ui.Section("How voting is weighted",
+			ui.Paragraph("Each member sits in a tier. A vote counts for the tier's power, and members invite others with their points."),
+			ui.Table{Columns: []ui.Column{{Title: "Tier"}, {Title: "Votes per member", Align: ui.Right}, {Title: "Invitation points", Align: ui.Right}}, Rows: tierRows}.String(),
+			ui.Link("Members by tier, on the memberstore", "/r/gov/dao/memberstore/v0"),
+		)
 	}
-	out += ui.Section("What the proposals were about", chart.Segments("", pts, chart.Options{}))
-	return out + govProposals(req, n) + govValidators(set, power)
+	set := valset.GetValidators()
+	var power uint64
+	for _, v := range set {
+		power += v.VotingPower
+	}
+	return out + govValidators(set, power)
 }
 
 func govProposals(req ui.Request, n int) string {
@@ -295,7 +343,7 @@ func govValidators(set []pvals.Validator, power uint64) string {
 		table += ui.Paragraph("Showing the 25 largest of " + strconv.Itoa(len(sorted)) + ".")
 	}
 	return ui.Section("Validator set",
-		ui.Paragraph("Who signs blocks now, and how much each one's vote weighs. GovDAO proposals marked Validators change this set."),
+		ui.Paragraph("Who signs blocks now. Most GovDAO proposals so far add or remove validators, so this is the set they shaped."),
 		chart.Segments("Voting power", pts, chart.Options{}),
 		table,
 	)

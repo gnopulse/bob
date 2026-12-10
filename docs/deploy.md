@@ -63,4 +63,6 @@ After deploying, a BRICK claim used 12.5M gas, under the 50M the demo's buttons 
 
 ## Chain dependencies
 
-The gallery imports `gno.land/r/gov/dao` and `gno.land/r/sys/validators/v0` for its live GovDAO page, so the target chain must have both. Checked on 2026-12-09: onyx-1 (46 proposals) and gnoland-1 both have them. On a local gnodev, GovDAO starts uninitialized and the page shows its empty state; `gno.land/r/gov/dao/init/v0.InitWithUsers` sets it up on dev chains.
+The gallery imports `gno.land/r/gov/dao`, `gno.land/r/gov/dao/memberstore/v0`, `gno.land/r/sys/users` and `gno.land/r/sys/validators/v0` for its live GovDAO page, so the target chain must have all four. Checked on 2026-12-09: onyx-1 (47 proposals) and gnoland-1 have them.
+
+A page load has a gas ceiling (3,000,000,000 on v1.8.1). The GovDAO page reads only the newest 50 proposals and caps each change table at 8 rows, so its cost does not grow with GovDAO's history: about 0.9 billion with 400 deliberately long proposals (`filetests/z2_govdao_many_filetest.gno`). If GovDAO changes in a way the page cannot read, it shows a notice instead of failing. On a local gnodev, GovDAO starts uninitialized and the page shows its empty state; `gno.land/r/gov/dao/init/v0.InitWithUsers` sets it up on dev chains.
