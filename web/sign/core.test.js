@@ -16,6 +16,12 @@ test("parses a link from p/bob/action", () => {
   assert.equal(call.send, "");
 });
 
+test("accepts a hyphenated namespace", () => {
+  const { call, error } = S.parse("?" + base.replace("%2Fbob%2F", "%2Fnym-bobkit001%2F"));
+  assert.equal(error, undefined);
+  assert.equal(call.pkg, "gno.land/r/nym-bobkit001/bricks/v0");
+});
+
 test("refuses links it does not fully understand", () => {
   const bad = {
     "unknown chain": base.replace("onyx-1", "evil-1"),
@@ -25,6 +31,7 @@ test("refuses links it does not fully understand", () => {
     "no chain": base.replace("chain=onyx-1&", ""),
     "p package": base.replace("%2Fr%2F", "%2Fp%2F"),
     "path traversal": base.replace("bricks", "..%2Fx"),
+    "segment starts with a hyphen": base.replace("bob", "-bob"),
     "unexported func": base.replace("Transfer", "transfer"),
     "extra param": base + "&rpc=https%3A%2F%2Fevil.example",
     "double func": base + "&func=Drain",

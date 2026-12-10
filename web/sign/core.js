@@ -19,7 +19,7 @@
 
   function validPkg(p) {
     if (typeof p !== "string" || p.length > LIMITS.pkgLen || !p.startsWith("gno.land/r/") || p.endsWith("/")) return false;
-    return p.slice("gno.land/".length).split("/").every((seg) => /^[a-z][a-z0-9_]*$/.test(seg));
+    return p.slice("gno.land/".length).split("/").every((seg) => /^[a-z][a-z0-9_-]*$/.test(seg));
   }
 
   function validFunc(f) {

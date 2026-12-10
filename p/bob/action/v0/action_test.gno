@@ -213,3 +213,16 @@ func TestValidSigner(t *testing.T) {
 		}
 	}
 }
+
+func TestHyphenNamespace(t *testing.T) {
+	c := Call{Pkg: "gno.land/r/nym-bobkit001/bricks/v0", Func: "Claim"}
+	if err := c.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if c.SignURL() == "" || c.HelpURL() == "" {
+		t.Fatal("no sign or help URL for a hyphenated namespace")
+	}
+	if (Call{Pkg: "gno.land/r/-bob/x", Func: "Claim"}).Validate() == nil {
+		t.Fatal("a segment starting with a hyphen was accepted")
+	}
+}

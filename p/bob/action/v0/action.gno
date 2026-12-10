@@ -289,7 +289,7 @@ func validPkg(p string) bool {
 		}
 		for i := 0; i < len(seg); i++ {
 			ch := seg[i]
-			if !(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9') && ch != '_' {
+			if !(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9') && ch != '_' && ch != '-' {
 				return false
 			}
 		}
