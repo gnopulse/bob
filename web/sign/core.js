@@ -144,9 +144,11 @@
     return { gas, amount: m[1] };
   }
 
-  // formatCoins writes ugnot as GNOT, other denoms as they are.
+  // formatCoins writes ugnot as GNOT, other denoms as they are. It shows the
+  // coins sent along with the call, not what the call itself moves: a token
+  // transfer attaches none.
   function formatCoins(s) {
-    if (!s) return "nothing";
+    if (!s) return "none";
     return s.split(",").map((c) => {
       const m = /^([0-9]+)(.+)$/.exec(c);
       if (!m) return c;

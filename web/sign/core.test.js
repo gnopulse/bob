@@ -92,7 +92,7 @@ test("fees follow the gas price with a 10% margin", () => {
 });
 
 test("formats coins", () => {
-  assert.equal(S.formatCoins(""), "nothing");
+  assert.equal(S.formatCoins(""), "none");
   assert.equal(S.formatCoins("1500000ugnot"), "1.5 GNOT");
   assert.equal(S.formatCoins("1234000000ugnot,5foo"), "1,234 GNOT + 5 foo");
   assert.equal(S.ugnotIn("5ugnot,7foo,3ugnot"), 8n);
