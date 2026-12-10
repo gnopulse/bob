@@ -95,6 +95,28 @@
     $("fee").textContent = `up to ${S.formatUgnot(f)} GNOT (${state.call.gas.toLocaleString("en-US")} gas)`;
   }
 
+  // describeTokenCall adds a plain line such as "5 BRICK from your account
+  // to g1…" when the call is a standard GRC20 one on the realm's own token.
+  // It only adds words: a failed lookup leaves the page as it was.
+  async function describeTokenCall(fields) {
+    const c = state.call;
+    if (!["Transfer", "Approve", "TransferFrom"].includes(c.func)) return;
+    try {
+      const key = S.qevalValue(await abci("vm/qeval", S.tokenKeyQuery(c.pkg)));
+      const symbol = S.tokenSymbol(c.pkg, key);
+      if (!symbol) return;
+      const decimals = S.qevalValue(await abci("vm/qeval", `gno.land/r/nt/grc20reg/v0.MustGet("${key}").GetDecimals()`));
+      const effect = S.tokenEffect(c.func, fields, { symbol, decimals });
+      if (!effect) return;
+      $("effect-label").textContent = effect.label;
+      $("effect").textContent = effect.text;
+      show($("effect-label"));
+      show($("effect"));
+    } catch {
+      // The registry is optional; the arguments table still shows the call.
+    }
+  }
+
   async function verify() {
     const c = state.call;
     const check = $("check");
@@ -105,6 +127,7 @@
       const m = S.matchFunc(JSON.parse(funcsRaw), c);
       if (m.error) throw new Error(m.error);
       renderArgs(m.fields);
+      describeTokenCall(m.fields);
       const warned = m.fields.some((f) => f.warning);
       check.className = "banner " + (warned ? "warn" : "good");
       check.textContent = warned

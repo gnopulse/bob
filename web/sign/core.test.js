@@ -182,3 +182,47 @@ test("does not probe a network with one node", async () => {
   await rpc.abci("p");
   assert.deepEqual(calls, ["https://only"]);
 });
+
+const BRICKS = "gno.land/r/nym-bobkit001/bricks/v0";
+const ADDR = "g14lpz6g9luwla7z9gnx4dr3mnew5w980p6eszew";
+const OTHER = "g1x4z24q2v95kct7yf7ez8g5kkysl58tnkez2gc9";
+
+test("builds the token lookup only for valid realm paths", () => {
+  assert.match(S.tokenKeyQuery(BRICKS), /Iterate\("gno\.land\/r\/nym-bobkit001\/bricks\/v0\.", "gno\.land\/r\/nym-bobkit001\/bricks\/v0\/"/);
+  assert.equal(S.tokenKeyQuery('gno.land/r/x") + evil("'), "");
+  assert.equal(S.tokenSymbol(BRICKS, BRICKS + ".BRICK"), "BRICK");
+  assert.equal(S.tokenSymbol(BRICKS, "gno.land/r/other.BRICK"), "");
+  assert.equal(S.tokenSymbol(BRICKS, BRICKS + '.X").Burn("'), "");
+  assert.equal(S.tokenSymbol(BRICKS, ""), "");
+});
+
+test("reads qeval answers", () => {
+  assert.equal(S.qevalValue('("gno.land/r/a.B" string)\n'), "gno.land/r/a.B");
+  assert.equal(S.qevalValue("(6 int)"), 6);
+  assert.equal(S.qevalValue('("" string)'), "");
+  assert.equal(S.qevalValue("nonsense"), null);
+});
+
+test("formats token amounts", () => {
+  assert.equal(S.formatUnits("5000000", 6), "5");
+  assert.equal(S.formatUnits("1500000", 6), "1.5");
+  assert.equal(S.formatUnits("1234567000000", 6), "1,234,567");
+  assert.equal(S.formatUnits("7", 0), "7");
+  assert.equal(S.formatUnits("-1", 6), "");
+});
+
+test("describes standard token calls in words", () => {
+  const brick = { symbol: "BRICK", decimals: 6 };
+  const f = (type, value) => ({ type, value, warning: "" });
+  assert.deepEqual(S.tokenEffect("Transfer", [f("string", ADDR), f("int64", "5000000")], brick),
+    { label: "Tokens sent", text: `5 BRICK from your account to ${ADDR}` });
+  assert.equal(S.tokenEffect("Approve", [f(".uverse.address", OTHER), f("int64", "2500000")], brick).text,
+    `${OTHER} may spend up to 2.5 BRICK from your account`);
+  assert.equal(S.tokenEffect("TransferFrom", [f("address", OTHER), f("address", ADDR), f("int64", "1000000")], brick).text,
+    `1 BRICK from ${OTHER} to ${ADDR}, from an allowance given to you`);
+  // Not the standard shape: no description.
+  assert.equal(S.tokenEffect("Transfer", [f("string", "not an address"), f("int64", "5")], brick), null);
+  assert.equal(S.tokenEffect("Transfer", [f("int64", "5"), f("string", ADDR)], brick), null);
+  assert.equal(S.tokenEffect("Claim", [], brick), null);
+  assert.equal(S.tokenEffect("Transfer", [f("string", ADDR), { type: "int64", value: "x", warning: "bad" }], brick), null);
+});

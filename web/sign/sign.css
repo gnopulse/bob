@@ -37,9 +37,9 @@ th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var
 th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 td:first-child { font-weight: 600; white-space: nowrap; }
 code.value { background: var(--code); padding: 2px 6px; border-radius: 5px; font-size: 13px; overflow-wrap: anywhere; word-break: break-all; }
-.summary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 20px 0 0; font-size: 14px; }
+.summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 20px 0 0; font-size: 14px; }
 .summary dt { color: var(--muted); }
-.summary dd { margin: 0; font-weight: 600; }
+.summary dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .gas { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; font-size: 13px; }
 .gas input { width: 160px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
 .gas input.invalid { border-color: var(--bad); }

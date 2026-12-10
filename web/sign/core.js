@@ -172,6 +172,75 @@
     return total;
   }
 
+  // A realm that registered exactly one token in grc20reg owns that token;
+  // tokenKeyQuery finds its registry key (realm path + "." + symbol) with
+  // one qeval. pkg must already have passed validPkg, so it holds no quotes.
+  const GRC20REG = "gno.land/r/nt/grc20reg/v0";
+  function tokenKeyQuery(pkg) {
+    if (!validPkg(pkg)) return "";
+    return `${GRC20REG}.func() string { k, n := "", 0; GetRegistry().Iterate("${pkg}.", "${pkg}/", func(key string, _ any) bool { k = key; n++; return n > 1 }); if n != 1 { return "" }; return k }()`;
+  }
+
+  // tokenSymbol reads the symbol out of a registry key for pkg, or "" when
+  // the key is not one this page will put into a second query.
+  function tokenSymbol(pkg, key) {
+    if (typeof key !== "string" || !key.startsWith(pkg + ".")) return "";
+    const sym = key.slice(pkg.length + 1);
+    return /^[A-Za-z0-9_-]{1,32}$/.test(sym) ? sym : "";
+  }
+
+  // qevalValue reads a qeval answer such as ("BRICK" string) or (6 int).
+  function qevalValue(raw) {
+    const m = /^\((.*) (string|u?int(8|16|32|64)?)\)\s*$/s.exec(String(raw || "").trim());
+    if (!m) return null;
+    if (m[2] === "string") {
+      try { return JSON.parse(m[1]); } catch { return null; }
+    }
+    return /^-?[0-9]+$/.test(m[1]) ? Number(m[1]) : null;
+  }
+
+  // formatUnits writes a token amount in whole tokens: 5000000 with 6
+  // decimals is "5".
+  function formatUnits(amount, decimals) {
+    if (!/^[0-9]{1,40}$/.test(amount) || !Number.isInteger(decimals) || decimals < 0 || decimals > 30) return "";
+    const n = BigInt(amount);
+    const unit = 10n ** BigInt(decimals);
+    const whole = (n / unit).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const frac = decimals ? (n % unit).toString().padStart(decimals, "0").replace(/0+$/, "") : "";
+    return frac ? `${whole}.${frac}` : whole;
+  }
+
+  // The standard GRC20 entry points, by argument position, as in the
+  // routes convention wallets use: Transfer(to, amount), Approve(spender,
+  // amount), TransferFrom(from, to, amount).
+  const TOKEN_CALLS = {
+    Transfer: ["addr", "amount"],
+    Approve: ["addr", "amount"],
+    TransferFrom: ["addr", "addr", "amount"],
+  };
+  const isAddrType = (t) => t === ".uverse.address" || t === "address" || t === "string";
+  const isAmountType = (t) => /^u?int(64)?$/.test(t);
+
+  // tokenEffect says in words what a standard GRC20 call does, given the
+  // checked fields and the realm's token, or returns null when the call does
+  // not have that shape.
+  function tokenEffect(func, fields, token) {
+    const shape = TOKEN_CALLS[func];
+    if (!shape || !token || !Array.isArray(fields) || fields.length !== shape.length) return null;
+    for (let i = 0; i < shape.length; i++) {
+      const f = fields[i];
+      if (f.warning) return null;
+      if (shape[i] === "addr" && !(isAddrType(f.type) && /^g1[02-9ac-hj-np-z]{38}$/.test(f.value))) return null;
+      if (shape[i] === "amount" && !isAmountType(f.type)) return null;
+    }
+    const amount = formatUnits(fields[shape.length - 1].value, token.decimals);
+    if (!amount) return null;
+    const what = `${amount} ${token.symbol}`;
+    if (func === "Transfer") return { label: "Tokens sent", text: `${what} from your account to ${fields[0].value}` };
+    if (func === "Approve") return { label: "Allowance", text: `${fields[0].value} may spend up to ${what} from your account` };
+    return { label: "Tokens moved", text: `${what} from ${fields[0].value} to ${fields[1].value}, from an allowance given to you` };
+  }
+
   // A node serves the current chain when it is not catching up and its last
   // block is recent. Blocks come every few seconds on a live chain.
   const STALE_MS = 2 * 60 * 1000;
@@ -255,7 +324,7 @@
     return { abci, url: choose };
   }
 
-  const api = { NETWORKS, LIMITS, parse, matchFunc, checkType, fee, parseGasPrice, formatCoins, formatUgnot, ugnotIn, validPkg, validFunc, validCoins, isRealmParam, rpcCandidates, nodeHealth, pickRpc, rpcClient };
+  const api = { NETWORKS, LIMITS, parse, matchFunc, checkType, fee, parseGasPrice, formatCoins, formatUgnot, ugnotIn, validPkg, validFunc, validCoins, isRealmParam, rpcCandidates, nodeHealth, pickRpc, rpcClient, tokenKeyQuery, tokenSymbol, qevalValue, formatUnits, tokenEffect };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BobSign = api;
 })(typeof self !== "undefined" ? self : this);

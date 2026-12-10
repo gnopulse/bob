@@ -8,7 +8,7 @@
 <title>Sign a gno.land call · Bob</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- Bump v= on every change to the files below, so browsers drop cached copies. -->
-<link rel="stylesheet" href="sign.css?v=5">
+<link rel="stylesheet" href="sign.css?v=6">
 </head>
 <body>
 <main id="app" hidden>
@@ -40,6 +40,7 @@
     <table id="args" hidden><thead><tr><th>Parameter</th><th>Type</th><th>Value</th></tr></thead><tbody></tbody></table>
 
     <dl class="summary">
+      <dt id="effect-label" hidden></dt><dd id="effect" hidden></dd>
       <dt>Coins attached</dt><dd id="send"></dd>
       <dt>Network fee</dt><dd><span id="fee">…</span> <button id="edit-gas" class="link" type="button">change gas</button></dd>
       <dt>Storage</dt><dd class="light">If the call stores new data, the chain locks a deposit of 0.0001 GNOT per byte from your account. It is returned when that data is deleted.</dd>
@@ -76,7 +77,7 @@
   </footer>
 </main>
 <noscript><p class="card error">This page needs JavaScript to talk to your wallet.</p></noscript>
-<script src="core.js?v=7"></script>
-<script src="sign.js?v=7"></script>
+<script src="core.js?v=8"></script>
+<script src="sign.js?v=8"></script>
 </body>
 </html>
