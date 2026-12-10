@@ -120,15 +120,15 @@ func titleOf(slug string) string {
 func home(req ui.Request) string {
 	var kit []ui.Card
 	for _, s := range sections() {
-		kit = append(kit, ui.Card{Icon: s.icon, Title: s.title, Href: req.Path(s.slug), Body: ui.Text(s.intro)})
+		kit = append(kit, ui.Card{Icon: s.icon, Title: s.title, Href: req.Path(s.slug), Action: "Read the docs", Body: ui.Text(s.intro)})
 	}
 	kit = append(kit,
-		ui.Card{Icon: "grid", Title: "Icons", Href: req.Path("icons"), Body: ui.Text("All 497 icons gnoweb can draw, searchable, with their names.")},
-		ui.Card{Icon: "edit", Title: "Playground", Href: req.Path("playground"), Body: ui.Text("Try a component with your own values and copy the code.")},
+		ui.Card{Icon: "grid", Title: "Icons", Href: req.Path("icons"), Action: "Browse icons", Body: ui.Text("All 497 icons gnoweb can draw, searchable, with their names.")},
+		ui.Card{Icon: "edit", Title: "Playground", Href: req.Path("playground"), Action: "Try it", Body: ui.Text("Try a component with your own values and copy the code.")},
 	)
 	var examples []ui.Card
 	for _, e := range examplePages() {
-		examples = append(examples, ui.Card{Icon: e.icon, Title: e.title, Href: req.Path("examples/" + e.slug), Body: ui.Text(e.intro)})
+		examples = append(examples, ui.Card{Icon: e.icon, Title: e.title, Href: req.Path("examples/" + e.slug), Action: "View page", Body: ui.Text(e.intro)})
 	}
 	return ui.Page(
 		nav(req, ""),

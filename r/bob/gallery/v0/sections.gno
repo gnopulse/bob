@@ -21,7 +21,7 @@ type example struct {
 func sections() []section {
 	return []section{
 		{slug: "start", title: "Start", icon: "rocket", intro: "Install nothing: import the packages and return a page.", examples: startExamples()},
-		{slug: "layout", title: "Layout", icon: "layout-columns", intro: "Titles, sections, columns, cards, heroes and grids.", examples: layoutExamples()},
+		{slug: "layout", title: "Layout", icon: "grid-squares", intro: "Titles, sections, columns, cards, heroes and grids.", examples: layoutExamples()},
 		{slug: "data", title: "Data", icon: "table", intro: "Stat cards, sortable tables, leaderboards, timelines, badges, progress bars and steps.", examples: dataExamples()},
 		{slug: "charts", title: "Charts", icon: "chart-bar", intro: "Bar, line, area, donut, heatmap, calendar, gauge and sparkline charts drawn on chain.", examples: chartExamples()},
 		{slug: "actions", title: "Actions", icon: "hand", intro: "Buttons that open a wallet, forms, and links to function pages.", examples: actionExamples()},

@@ -31,7 +31,7 @@ func examplesPage(req ui.Request, slug string) string {
 	if slug == "" {
 		var cards []ui.Card
 		for _, p := range pages {
-			cards = append(cards, ui.Card{Icon: p.icon, Title: p.title, Href: req.Path("examples/" + p.slug), Body: ui.Text(p.intro)})
+			cards = append(cards, ui.Card{Icon: p.icon, Title: p.title, Href: req.Path("examples/" + p.slug), Action: "View page", Body: ui.Text(p.intro)})
 		}
 		return ui.Page(
 			nav(req, "examples"),

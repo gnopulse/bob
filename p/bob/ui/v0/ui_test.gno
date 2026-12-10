@@ -111,7 +111,15 @@ func TestFrameAndCard(t *testing.T) {
 	eq(t, "Frame", Frame("**T**", "body"), "<gno-frame>\n\n**T**\n\nbody\n\n</gno-frame>\n\n")
 	eq(t, "Frame empty", Frame("", "\n"), "")
 	c := Card{Icon: "rocket", Title: "Launch", Href: "/r/x", Body: "Go."}.String()
-	eq(t, "Card", c, "<gno-frame>\n\n<gno-icon name=\"rocket\" /> **[Launch](/r/x)**\n\nGo.\n\n</gno-frame>\n\n")
+	eq(t, "Card", c, "<gno-frame>\n\n**[<gno-icon name=\"rocket\" /> Launch](/r/x)**\n\nGo.\n\n<gno-button href=\"/r/x\" label=\"Open\" variant=\"outline\" />\n\n</gno-frame>\n\n")
+	a := Card{Title: "Docs", Href: "/r/x", Action: "Read"}.String()
+	eq(t, "Card action", a, "<gno-frame>\n\n**[Docs](/r/x)**\n\n<gno-button href=\"/r/x\" label=\"Read\" variant=\"outline\" />\n\n</gno-frame>\n\n")
+	plain := Card{Title: "*Plain*", Body: "x"}.String()
+	eq(t, "Card plain", plain, "<gno-frame>\n\n**\\*Plain\\***\n\nx\n\n</gno-frame>\n\n")
+	bad := Card{Title: "Bad", Href: "javascript:alert(1)"}.String()
+	if strings.Contains(bad, "javascript") || strings.Contains(bad, "gno-button") {
+		t.Errorf("unsafe href kept: %q", bad)
+	}
 }
 
 func TestContainersStayBalanced(t *testing.T) {

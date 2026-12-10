@@ -116,7 +116,7 @@ func components() []component {
 					", Delta: " + q(s.Delta) + ", Trend: " + tc + ", Note: " + q(s.Note) + "})"
 				return ui.Stats(s), code, nil
 			}},
-		{slug: "card", title: "Card", icon: "layout-columns", intro: "A titled box for a feature, an item or a link.",
+		{slug: "card", title: "Card", icon: "grid-outline", intro: "A titled box for a feature, an item or a link.",
 			fields: []field{
 				{name: "icon", label: "Icon name", def: "rocket"},
 				{name: "title", label: "Title", def: "Fast to build"},
@@ -295,7 +295,7 @@ func playground(req ui.Request, slug string) string {
 	if slug == "" {
 		var cards []ui.Card
 		for _, c := range comps {
-			cards = append(cards, ui.Card{Icon: c.icon, Title: c.title, Href: req.Path("playground/" + c.slug), Body: ui.Text(c.intro)})
+			cards = append(cards, ui.Card{Icon: c.icon, Title: c.title, Href: req.Path("playground/" + c.slug), Action: "Try it", Body: ui.Text(c.intro)})
 		}
 		return ui.Page(
 			nav(req, "playground"),

@@ -11,7 +11,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 known = set((ROOT / "scripts/gnoweb-icons.txt").read_text().split())
-pat = re.compile(r'(?:Icon(?:Label)?\(\s*|Icon:\s*|<gno-icon name=\\?")"?([a-z0-9-]+)"')
+# Icon("x"), IconLabel("x", ...), Icon: "x" and icon: "x" (struct fields),
+# return "x", "label" in kindIcon, and literal <gno-icon name="x">.
+pat = re.compile(r'(?:Icon(?:Label)?\(\s*|[Ii]con:\s*|return\s+(?="[a-z-]+", ")|<gno-icon name=\\?")"?([a-z0-9-]+)"(?=[,)\s}\\]|$)')
 bad = []
 for f in sorted(ROOT.glob("[pr]/**/*.gno")):
     for n, line in enumerate(f.read_text().splitlines(), 1):

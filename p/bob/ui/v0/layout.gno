@@ -201,10 +201,15 @@ func Frame(body ...string) string {
 
 // Card is a framed box with a title, an optional icon and link, a body and
 // a footer.
+//
+// gnoweb cannot make a whole box a link, so a card with Href links its
+// icon and title, and ends with a button to the same place. Action is the
+// button's label ("Open" when empty).
 type Card struct {
 	Icon   string // gno-icon name shown before the title
 	Title  string // text
-	Href   string // makes the title a link
+	Href   string // where the title and the card's button go
+	Action string // text; the button's label, for a card with Href
 	Body   string // markdown
 	Footer string // markdown, after the body
 }
@@ -212,25 +217,27 @@ type Card struct {
 // String renders the card.
 func (c Card) String() string {
 	var parts []string
-	title := ""
-	if c.Title != "" {
-		if c.Href != "" {
-			title = "**" + Link(c.Title, c.Href) + "**"
-		} else {
-			title = Bold(c.Title)
-		}
-	}
-	if c.Icon != "" {
-		title = strings.TrimSpace(Icon(c.Icon) + " " + title)
-	}
-	if title != "" {
-		parts = append(parts, title)
+	href := sanitize.URL(c.Href)
+	label := strings.TrimSpace(Icon(c.Icon) + " " + Text(oneLine(c.Title)))
+	switch {
+	case label == "":
+	case href != "":
+		parts = append(parts, "**["+label+"]("+href+")**")
+	default:
+		parts = append(parts, "**"+label+"**")
 	}
 	if c.Body != "" {
 		parts = append(parts, c.Body)
 	}
 	if c.Footer != "" {
 		parts = append(parts, c.Footer)
+	}
+	if href != "" {
+		action := c.Action
+		if strings.TrimSpace(action) == "" {
+			action = "Open"
+		}
+		parts = append(parts, Buttons(Button(action, href, Outline)))
 	}
 	return Frame(parts...)
 }
