@@ -1,0 +1,21 @@
+.card + .card { margin-top: 16px; }
+.card h2 { margin: 4px 0 8px; font-size: 18px; }
+.account { margin: 12px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.state { margin: 12px 0; font-size: 14px; font-weight: 600; }
+.state.good { color: var(--good); }
+.state.warn { color: var(--warn); }
+.state.bad { color: var(--bad); }
+.pkgs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.pkg { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.pkg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.pkg-path { font-size: 14px; overflow-wrap: anywhere; }
+.pkg-meta { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.pill { font-size: 12.5px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--code); color: var(--muted); white-space: nowrap; }
+.pill.live { background: var(--good-bg); color: var(--good); }
+.pill.waiting { background: var(--warn-bg); color: var(--warn); }
+.pkg button { margin-top: 10px; }
+.pkg details { margin-top: 10px; font-size: 13px; }
+.pkg summary { cursor: pointer; color: var(--accent); }
+.file { margin-top: 10px; }
+.file-name { font-weight: 600; font-size: 13px; }
+.file pre { margin: 4px 0 0; padding: 10px; max-height: 320px; overflow: auto; background: var(--code); border-radius: 8px; font-size: 12px; line-height: 1.45; white-space: pre; }

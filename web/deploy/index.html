@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://rpc.onyx.testnets.gno.land http://127.0.0.1:26657; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Deploy Bob · Onyx testnet</title>
+<link rel="icon" href="../sign/favicon.svg" type="image/svg+xml">
+<!-- Bump v= on every change to the files below, so browsers drop cached copies. -->
+<link rel="stylesheet" href="../sign/sign.css?v=5">
+<link rel="stylesheet" href="deploy.css?v=1">
+</head>
+<body>
+<main id="app">
+  <header class="top">
+    <span class="brand"><img src="../sign/favicon.svg" alt="" width="22" height="22"> Deploy Bob</span>
+    <span id="net" class="net"></span>
+  </header>
+
+  <section class="card">
+    <p class="eyebrow">Step 1</p>
+    <h2>Connect Adena</h2>
+    <p class="muted">The page asks Adena to add and switch to the network if needed. Nothing is signed until you press a button below and confirm in Adena.</p>
+    <button id="connect" class="primary" type="button">Connect Adena</button>
+    <p id="account" class="account" hidden></p>
+  </section>
+
+  <section class="card">
+    <p class="eyebrow">Step 2</p>
+    <h2>Register <code id="ns"></code></h2>
+    <p class="muted">A registered name lets its address deploy under <code id="ns-paths"></code>. Registration is free on onyx; you pay only the network fee.</p>
+    <p id="name-state" class="state">Checking…</p>
+    <button id="register" class="primary" type="button" hidden>Register the name</button>
+  </section>
+
+  <section class="card">
+    <p class="eyebrow">Step 3</p>
+    <h2>Send the packages</h2>
+    <p class="muted">Send them in this order; each one imports the ones above it. Onyx keeps new code waiting until one of its package approvers enables it, so a sent package shows as waiting until then. Each file is listed in full under its package: what you see is exactly what goes on chain.</p>
+    <ol id="pkgs" class="pkgs"></ol>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <footer class="foot">
+    Read from <code>bundle.json</code>, built by <code>scripts/build-deploy-page.sh</code>. Compare each SHA-256 with that script's output.
+  </footer>
+</main>
+<script src="../sign/core.js?v=5"></script>
+<script src="deploy.js?v=2"></script>
+</body>
+</html>

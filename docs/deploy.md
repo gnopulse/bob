@@ -22,6 +22,19 @@ Bob's own deploy uses `https://sign.gnopulse.xyz/`, a static copy of `web/sign/`
 
 ## 3. Deploy in order
 
+### With Adena (the deploy page)
+
+```bash
+scripts/build-deploy-page.sh <namespace>   # writes web/deploy/bundle.json
+python3 -m http.server 8090 --bind 127.0.0.1 --directory web
+```
+
+Open `http://127.0.0.1:8090/deploy/`, connect Adena, register the name, then send the packages in the order shown. Every file is listed in full under its package, with a SHA-256 to compare against the script's output. Add `?chain=dev` to run the same steps against a local gnodev.
+
+Onyx runs in inert mode (`vm:p:code_submission_policy` is `inert`): a sent package waits until one of the chain's package approvers enables it, and the page shows it as waiting until then. Approvers enable packages in import order, so a realm cannot go live before the packages it imports.
+
+### With gnokey
+
 Packages first, each after the ones it imports:
 
 1. `p/<ns>/svg/v0`
