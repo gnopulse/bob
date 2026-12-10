@@ -18,6 +18,8 @@ The copy lands in `build/<namespace>/`. It leaves out tests, filetests and the d
 
 `p/bob/action/v0` has a default signing page (`DefaultSigner`). The package is immutable once deployed, so that address should be one you control for good. Realms can override it at any time with `SetSigner`.
 
+Bob's own deploy uses `https://sign.gnopulse.xyz/`, a static copy of `web/sign/` served by the GnoPulse edge. It is its own site: it shares no cookies, storage or wallet connection with gnopulse.xyz or rush.gnopulse.xyz. To update it, copy `web/sign/` into the GnoPulse repo's `deploy/bob-sign/` and bump the `?v=` numbers in `index.html`.
+
 ## 3. Deploy in order
 
 Packages first, each after the ones it imports:

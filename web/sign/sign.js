@@ -5,6 +5,8 @@
 (function () {
   "use strict";
   const S = window.BobSign;
+  // GALLERY is Bob's home on chain, linked when the page is opened bare.
+  const GALLERY = "https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0";
   const $ = (id) => document.getElementById(id);
   const show = (el, on = true) => { el.hidden = !on; };
 
@@ -333,6 +335,8 @@
       if (window.location.hostname === "127.0.0.1") {
         $("demo-link").href = S.NETWORKS.dev.web + "/r/bob/bricks/v0";
         $("demo-link").textContent = "Open the local BRICK demo";
+      } else {
+        $("demo-link").href = GALLERY;
       }
       show($("empty"));
       return;
