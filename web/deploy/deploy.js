@@ -247,15 +247,19 @@
     return window.adena;
   }
 
-  async function run(label, fn) {
+  // run signs with fn, then polls landed until the chain shows the result:
+  // Adena can answer before the block that holds the transaction is saved.
+  async function run(label, fn, landed) {
     if (state.busy) return;
     state.busy = true;
     renderName();
     renderPackages();
     try {
       await fn();
-      status(`${label} sent. Reading it back from the chain…`);
-      await new Promise((r) => setTimeout(r, 1500));
+      status(`${label} sent. Waiting for the next block…`);
+      for (let i = 0; i < 30 && !(await landed().catch(() => false)); i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
     } catch (e) {
       status(e.message, "bad");
       state.busy = false;
@@ -272,7 +276,7 @@
     return run(`Registering ${ns}`, () => submit({
       type: "/vm.m_call",
       value: { caller: state.address, send: "", max_deposit: "", pkg_path: NAMEREG, func: "Register", args: [ns] },
-    }, REGISTER_GAS));
+    }, REGISTER_GAS), async () => (await nameOwner(ns)) !== "");
   }
 
   function sendPackage(i) {
@@ -285,7 +289,7 @@
         send: "",
         max_deposit: "",
       },
-    }, p.gas));
+    }, p.gas), async () => (await pkgState(p.path)) !== "");
   }
 
   async function init() {
