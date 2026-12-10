@@ -13,7 +13,11 @@ csp = re.search(r"connect-src ([^;]+);", (root / "web/sign/index.html").read_tex
 ok = True
 if not g or g != j:
     print("network tables differ:\n  gno:", sorted(g), "\n  js: ", sorted(j)); ok = False
-for _, _, _, rpc in g:
+alts = re.findall(r'alt: \[([^\]]*)\]', js)
+rpcs = [r for _, _, _, r in g] + [u for a in alts for u in re.findall(r'"([^"]+)"', a)]
+for rpc in rpcs:
+    if not rpc.startswith(("https://", "http://127.0.0.1:")):
+        print("RPC is not https:", rpc); ok = False
     if rpc not in csp:
         print("RPC missing from the page's connect-src:", rpc); ok = False
 print("networks ok" if ok else "networks FAIL")

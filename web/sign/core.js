@@ -1,5 +1,6 @@
 // Pure logic of the Bob signing page: reading the link, checking it, and
-// working out fees. No DOM and no network, so it runs under node --test.
+// working out fees, plus the RPC client both pages use. No DOM, and the
+// client takes its fetch as a parameter, so it all runs under node --test.
 // The rules match p/bob/action/v0; a link that would be refused there is
 // refused here too.
 
@@ -9,9 +10,11 @@
   // The only chains the page signs for. A link cannot add one, so it can
   // never point the wallet at an RPC endpoint of its choosing. Keep in step
   // with p/bob/action/v0/chains.gno (scripts/check_networks.py checks).
+  // alt lists spare RPC nodes the page reads from when the main one is down
+  // or behind; the wallet still broadcasts through its own node.
   const NETWORKS = {
     "gnoland-1": { name: "gno.land", web: "https://gno.land", rpc: "https://rpc.gno.land", mainnet: true },
-    "onyx-1": { name: "Onyx testnet", web: "https://onyx.testnets.gno.land", rpc: "https://rpc.onyx.testnets.gno.land", mainnet: false },
+    "onyx-1": { name: "Onyx testnet", web: "https://onyx.testnets.gno.land", rpc: "https://rpc.onyx.testnets.gno.land", alt: ["https://rpc.onyx-1.gno.aviaone.com"], mainnet: false },
     "dev": { name: "Local gnodev", web: "http://127.0.0.1:8888", rpc: "http://127.0.0.1:26657", mainnet: false },
   };
 
@@ -167,7 +170,90 @@
     return total;
   }
 
-  const api = { NETWORKS, LIMITS, parse, matchFunc, checkType, fee, parseGasPrice, formatCoins, formatUgnot, ugnotIn, validPkg, validFunc, validCoins, isRealmParam };
+  // A node serves the current chain when it is not catching up and its last
+  // block is recent. Blocks come every few seconds on a live chain.
+  const STALE_MS = 2 * 60 * 1000;
+  const PROBE_MS = 5000;
+  const QUERY_MS = 15000;
+
+  // rpcCandidates lists a network's RPC nodes, the main one first.
+  function rpcCandidates(net) {
+    return [net.rpc].concat(Array.isArray(net.alt) ? net.alt : []);
+  }
+
+  // nodeHealth reads a node's /status answer into { height, healthy }.
+  function nodeHealth(status, now) {
+    const s = status && status.result && status.result.sync_info;
+    if (!s) return null;
+    const height = Number(s.latest_block_height) || 0;
+    const age = now - Date.parse(s.latest_block_time);
+    return { height, healthy: height > 0 && s.catching_up === false && age < STALE_MS };
+  }
+
+  // pickRpc chooses among probed nodes, given in candidate order: the first
+  // healthy one; failing that, the one furthest along; failing that, the
+  // main node, so a query can still report a real error.
+  function pickRpc(probes) {
+    const ok = probes.filter((p) => p.health);
+    const healthy = ok.find((p) => p.health.healthy);
+    if (healthy) return healthy.url;
+    if (ok.length) return ok.reduce((a, b) => (b.health.height > a.health.height ? b : a)).url;
+    return probes.length ? probes[0].url : "";
+  }
+
+  // rpcClient sends ABCI queries for a network to whichever of its nodes is
+  // healthy. It probes once, and probes again after a query fails, so a node
+  // that goes down mid-session is dropped. fetchImpl is injected for tests.
+  function rpcClient(net, fetchImpl) {
+    const get = fetchImpl || ((...a) => fetch(...a));
+    const urls = rpcCandidates(net);
+    let chosen = null;
+
+    async function probe(url) {
+      try {
+        const res = await get(url + "/status", { signal: AbortSignal.timeout(PROBE_MS) });
+        return { url, health: res.ok ? nodeHealth(await res.json(), Date.now()) : null };
+      } catch {
+        return { url, health: null };
+      }
+    }
+
+    function choose() {
+      if (!chosen) {
+        chosen = urls.length === 1 ? Promise.resolve(urls[0]) : Promise.all(urls.map(probe)).then(pickRpc);
+      }
+      return chosen;
+    }
+
+    async function send(url, path, data) {
+      const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: data ? btoa(data) : "" } };
+      const res = await get(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(QUERY_MS) });
+      if (!res.ok) throw new Error(`RPC answered ${res.status}`);
+      const json = await res.json();
+      const r = json && json.result && json.result.response && json.result.response.ResponseBase;
+      if (!r) throw new Error("Unexpected RPC answer");
+      return r;
+    }
+
+    // abci returns the query's ResponseBase. A node that cannot be reached
+    // is replaced once; an error the chain itself returns is not retried.
+    async function abci(path, data) {
+      const url = await choose();
+      try {
+        return await send(url, path, data);
+      } catch (err) {
+        if (urls.length === 1) throw err;
+        chosen = null;
+        const next = await choose();
+        if (next === url) throw err;
+        return send(next, path, data);
+      }
+    }
+
+    return { abci, url: choose };
+  }
+
+  const api = { NETWORKS, LIMITS, parse, matchFunc, checkType, fee, parseGasPrice, formatCoins, formatUgnot, ugnotIn, validPkg, validFunc, validCoins, isRealmParam, rpcCandidates, nodeHealth, pickRpc, rpcClient };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BobSign = api;
 })(typeof self !== "undefined" ? self : this);

@@ -23,11 +23,10 @@
     el.className = "status" + (kind ? " " + kind : "");
   }
 
+  const rpc = S.rpcClient(net);
+
   async function abci(path, data) {
-    const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: data ? btoa(data) : "" } };
-    const res = await fetch(net.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error(`RPC answered ${res.status}`);
-    const r = (await res.json()).result.response.ResponseBase;
+    const r = await rpc.abci(path, data);
     if (r.Error) throw new Error(String(r.Log || "query failed").split("\n")[0]);
     return r.Data ? atob(r.Data) : "";
   }
@@ -83,7 +82,7 @@
     let sw = await a.SwitchNetwork(chainId);
     if (!okStatus(sw) && sw && sw.type === "UNADDED_NETWORK") {
       status(`Asking Adena to add ${net.name}…`);
-      const add = await a.AddNetwork({ chainId, chainName: net.name, rpcUrl: net.rpc });
+      const add = await a.AddNetwork({ chainId, chainName: net.name, rpcUrl: await rpc.url() });
       if (!okStatus(add)) throw new Error(refused(add) ? "You declined adding the network." : (add && add.message) || "Adena could not add the network.");
       sw = await a.SwitchNetwork(chainId);
     }

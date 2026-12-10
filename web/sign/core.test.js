@@ -111,3 +111,74 @@ test("checks integer ranges", () => {
   assert.match(S.checkType("uint", "-1"), /negative/);
   assert.match(S.checkType("int", "1".repeat(50)), /whole number/);
 });
+
+// A fake network: each node answers /status from `nodes` and ABCI queries
+// with its own name, or fails when its entry is "down".
+function fakeFetch(nodes, calls = []) {
+  return async (url, opts) => {
+    const base = url.replace(/\/status$/, "");
+    const node = nodes[base];
+    calls.push(url);
+    if (node === "down") throw new TypeError("Failed to fetch");
+    if (url.endsWith("/status")) return { ok: true, json: async () => ({ result: { sync_info: node } }) };
+    return { ok: true, json: async () => ({ result: { response: { ResponseBase: { Data: btoa(base), Error: null } } } }) };
+  };
+}
+
+const NET = { rpc: "https://main", alt: ["https://alt"] };
+const fresh = (height) => ({ latest_block_height: String(height), latest_block_time: new Date().toISOString(), catching_up: false });
+
+test("judges node health", () => {
+  const now = Date.parse("2026-12-10T20:00:00Z");
+  const st = (sync) => ({ result: { sync_info: sync } });
+  assert.equal(S.nodeHealth(st({ latest_block_height: "9", latest_block_time: "2026-12-10T19:59:50Z", catching_up: false }), now).healthy, true);
+  assert.equal(S.nodeHealth(st({ latest_block_height: "9", latest_block_time: "2026-12-10T19:59:50Z", catching_up: true }), now).healthy, false);
+  assert.equal(S.nodeHealth(st({ latest_block_height: "9", latest_block_time: "2026-12-10T12:53:19Z", catching_up: false }), now).healthy, false);
+  assert.equal(S.nodeHealth({}, now), null);
+});
+
+test("picks the first healthy node, else the one furthest along", () => {
+  const h = (healthy, height) => ({ healthy, height });
+  assert.equal(S.pickRpc([{ url: "a", health: h(true, 5) }, { url: "b", health: h(true, 9) }]), "a");
+  assert.equal(S.pickRpc([{ url: "a", health: h(false, 5) }, { url: "b", health: h(true, 9) }]), "b");
+  assert.equal(S.pickRpc([{ url: "a", health: null }, { url: "b", health: h(true, 9) }]), "b");
+  assert.equal(S.pickRpc([{ url: "a", health: h(false, 5) }, { url: "b", health: h(false, 9) }]), "b");
+  assert.equal(S.pickRpc([{ url: "a", health: null }, { url: "b", health: null }]), "a");
+  assert.deepEqual(S.rpcCandidates(NET), ["https://main", "https://alt"]);
+  assert.deepEqual(S.rpcCandidates({ rpc: "x" }), ["x"]);
+});
+
+test("uses the main node while it is healthy", async () => {
+  const rpc = S.rpcClient(NET, fakeFetch({ "https://main": fresh(10), "https://alt": fresh(10) }));
+  assert.equal(atob((await rpc.abci("vm/qfuncs", "x")).Data), "https://main");
+});
+
+test("uses the spare node when the main one is behind or down", async () => {
+  const stuck = { latest_block_height: "10", latest_block_time: "2026-12-10T12:53:19Z", catching_up: true };
+  let rpc = S.rpcClient(NET, fakeFetch({ "https://main": stuck, "https://alt": fresh(99) }));
+  assert.equal(await rpc.url(), "https://alt");
+  rpc = S.rpcClient(NET, fakeFetch({ "https://main": "down", "https://alt": fresh(99) }));
+  assert.equal(atob((await rpc.abci("p")).Data), "https://alt");
+});
+
+test("goes back to the main node when the spare one fails mid-session", async () => {
+  const stuck = { latest_block_height: "1", latest_block_time: "2026-12-10T12:53:19Z", catching_up: true };
+  const nodes = { "https://main": stuck, "https://alt": fresh(99) };
+  const rpc = S.rpcClient(NET, fakeFetch(nodes));
+  assert.equal(await rpc.url(), "https://alt");
+  nodes["https://alt"] = "down";
+  nodes["https://main"] = fresh(120);
+  assert.equal(atob((await rpc.abci("p")).Data), "https://main");
+});
+
+test("reports the error when every node is down", async () => {
+  const rpc = S.rpcClient(NET, fakeFetch({ "https://main": "down", "https://alt": "down" }));
+  await assert.rejects(rpc.abci("p"), /Failed to fetch/);
+});
+
+test("does not probe a network with one node", async () => {
+  const calls = [];
+  const rpc = S.rpcClient({ rpc: "https://only" }, fakeFetch({ "https://only": fresh(1) }, calls));
+  await rpc.abci("p");
+  assert.deepEqual(calls, ["https://only"]);
+});

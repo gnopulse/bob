@@ -10,7 +10,7 @@
   const $ = (id) => document.getElementById(id);
   const show = (el, on = true) => { el.hidden = !on; };
 
-  const state = { call: null, price: null, verified: false, address: "", busy: false, badGas: false };
+  const state = { call: null, rpc: null, price: null, verified: false, address: "", busy: false, badGas: false };
 
   function fail(msg) {
     $("error-text").textContent = msg;
@@ -28,12 +28,7 @@
   // abci runs an ABCI query and returns the decoded data, or throws with the
   // chain's error message.
   async function abci(path, data) {
-    const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: data ? btoa(data) : "" } };
-    const res = await fetch(state.call.net.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(`RPC answered ${res.status}`);
-    const json = await res.json();
-    const r = json && json.result && json.result.response && json.result.response.ResponseBase;
-    if (!r) throw new Error("Unexpected RPC answer");
+    const r = await state.rpc.abci(path, data);
     if (r.Error) {
       const log = String(r.Log || "");
       const m = /package not found[^\n]*/.exec(log);
@@ -147,7 +142,7 @@
     let sw = await a.SwitchNetwork(c.chain);
     if (!okStatus(sw) && sw && sw.type === "UNADDED_NETWORK") {
       status(`Asking Adena to add ${c.net.name}…`);
-      const add = await a.AddNetwork({ chainId: c.chain, chainName: c.net.name, rpcUrl: c.net.rpc });
+      const add = await a.AddNetwork({ chainId: c.chain, chainName: c.net.name, rpcUrl: await state.rpc.url() });
       if (!okStatus(add)) throw new Error(refused(add) ? "You declined adding the network." : (add && add.message) || "Adena could not add the network.");
       sw = await a.SwitchNetwork(c.chain);
     }
@@ -344,6 +339,7 @@
     const parsed = S.parse(window.location.search);
     if (parsed.error) { fail(parsed.error); return; }
     state.call = parsed.call;
+    state.rpc = S.rpcClient(parsed.call.net);
     document.title = `Sign ${parsed.call.func} · Bob`;
     renderCall(parsed.call);
     $("connect").addEventListener("click", connect);
