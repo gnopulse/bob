@@ -228,9 +228,11 @@ func holdersPage(req ui.Request) string {
 func sendPage(req ui.Request) string {
 	to := strings.TrimSpace(req.Get("to"))
 	amt := strings.TrimSpace(req.Get("amount"))
+	from := strings.TrimSpace(req.Get("from"))
 	form := action.Form{Path: "send", Fields: []action.Field{
 		action.Input{Name: "to", Label: "Recipient address (g1…)", Value: to, Required: true},
 		action.Input{Name: "amount", Label: "Amount of BRICK, e.g. 12.5", Value: amt, Required: true},
+		action.Input{Name: "from", Label: "Your address (optional), to preview what changes", Value: from},
 	}}.String()
 	out := ui.Page(nav(req, "send"), ui.Title("Send BRICK", "Fill in the form, check the call, then sign it with Adena."))
 	if to == "" && amt == "" {
@@ -244,12 +246,16 @@ func sendPage(req ui.Request) string {
 	if err != "" {
 		problems = append(problems, err)
 	}
+	if from != "" && !address(from).IsValid() {
+		problems = append(problems, "Your address is not a valid gno address. Leave it empty to skip the preview.")
+	}
 	if len(problems) > 0 {
 		return out + ui.Page(ui.Alert(ui.Warning, "Check the form", ui.List(problems...)), form, footer())
 	}
 	c := call("Transfer", action.A("to", to), action.A("amount", strconv.FormatInt(base, 10)))
 	return out + ui.Page(
 		ui.Alert(ui.Tip, "Ready to sign", "You are sending **"+ui.Text(ui.Amount(base, Decimals))+" BRICK** to "+ui.Code(to)+". The amount is sent in base units: 1 BRICK is 1,000,000."),
+		sendChanges(address(from), address(to), base),
 		action.Review("Review the transfer", c),
 		ui.Details("Change the amount or recipient", form, false),
 		footer(),
@@ -326,7 +332,7 @@ func accountPage(req ui.Request) string {
 			ui.Stat{Label: "Rank", Icon: "chart-bar", Value: rank, Note: "of " + ui.Number(int64(Holders()))},
 		),
 		claim,
-		accountActions(req, now >= next),
+		accountActions(req, addr, now >= next),
 		ui.Section("Spenders this address approved", spendersPanel(req, a)),
 		ui.Section("Recent activity", eventsTable(mine, "No recent activity for this address.")),
 		ui.Details("Look up another address", form, false),
@@ -436,8 +442,8 @@ func plainPage() string {
 }
 
 // accountActions offers Claim only when the faucet is open for the account.
-func accountActions(req ui.Request, canClaim bool) string {
-	send := ui.Button("Send BRICK", req.Path("send"), ui.Outline)
+func accountActions(req ui.Request, addr string, canClaim bool) string {
+	send := ui.Button("Send BRICK", req.Path("send", "from", addr), ui.Outline)
 	if !canClaim {
 		return ui.Buttons(send)
 	}
@@ -465,7 +471,7 @@ func spendersPanel(req ui.Request, o address) string {
 	for _, sp := range SpendersOf(o) {
 		left := Token.Allowance(o, sp)
 		revoke := call("Approve", action.A("spender", sp.String()), action.A("amount", "0"))
-		change := req.Path("approve", "spender", sp.String(), "amount", ui.Decimal(float64(left)/float64(unit), Decimals))
+		change := req.Path("approve", "spender", sp.String(), "amount", ui.Decimal(float64(left)/float64(unit), Decimals), "from", o.String())
 		perms = append(perms, ui.Permission{
 			Who:    holderLink(sp.String()),
 			Can:    "Move this address's BRICK",
@@ -474,7 +480,7 @@ func spendersPanel(req ui.Request, o address) string {
 			Kind:   ui.Warning,
 		})
 	}
-	add := ui.Buttons(ui.Button("Approve a spender", req.Path("approve"), ui.Outline))
+	add := ui.Buttons(ui.Button("Approve a spender", req.Path("approve", "from", o.String()), ui.Outline))
 	if len(perms) == 0 {
 		return ui.Paragraph("No spenders approved. Nobody else can move this address's BRICK.") + add
 	}
@@ -484,9 +490,11 @@ func spendersPanel(req ui.Request, o address) string {
 func approvePage(req ui.Request) string {
 	sp := strings.TrimSpace(req.Get("spender"))
 	amt := strings.TrimSpace(req.Get("amount"))
+	from := strings.TrimSpace(req.Get("from"))
 	form := action.Form{Path: "approve", Fields: []action.Field{
 		action.Input{Name: "spender", Label: "Spender address (g1…), a person or a realm", Value: sp, Required: true},
 		action.Input{Name: "amount", Label: "Most they may move, in BRICK (0 revokes)", Value: amt, Required: true},
+		action.Input{Name: "from", Label: "Your address (optional), to preview what changes", Value: from},
 	}}.String()
 	out := ui.Page(nav(req, "account"), ui.Title("Approve a spender", "Let another address or a realm move some of your BRICK, up to a limit. You can change or revoke it any time."))
 	if sp == "" && amt == "" {
@@ -505,6 +513,9 @@ func approvePage(req ui.Request) string {
 	if err != "" {
 		problems = append(problems, err)
 	}
+	if from != "" && !address(from).IsValid() {
+		problems = append(problems, "Your address is not a valid gno address. Leave it empty to skip the preview.")
+	}
 	if len(problems) > 0 {
 		return out + ui.Page(ui.Alert(ui.Warning, "Check the form", ui.List(problems...)), form, footer())
 	}
@@ -515,8 +526,53 @@ func approvePage(req ui.Request) string {
 	}
 	return out + ui.Page(
 		ui.Alert(ui.Tip, "Ready to sign", what),
+		approveChanges(address(from), address(sp), base),
 		action.Review("Review the approval", c),
 		ui.Details("Change the spender or amount", form, false),
 		footer(),
 	)
+}
+
+func brick(v int64) string { return ui.Amount(v, Decimals) + " BRICK" }
+
+// sendChanges previews both balances, read from the chain now. Without the
+// sender's address it says how to get the preview.
+func sendChanges(from, to address, amount int64) string {
+	if from == "" {
+		return ui.Paragraph("Add your address to the form to see both balances before and after.")
+	}
+	fb, tb := Token.BalanceOf(from), Token.BalanceOf(to)
+	if amount > fb {
+		return ui.Alert(ui.Caution, "Not enough BRICK", "That address holds "+ui.Text(brick(fb))+". The transaction would fail and still cost the fee.")
+	}
+	if from == to {
+		return ui.Paragraph("You are sending to yourself: no balance changes.")
+	}
+	return ui.Heading(3, "What changes") + ui.Changes(
+		ui.Change{Field: "Your balance", Before: brick(fb), After: brick(fb - amount)},
+		ui.Change{Field: "Balance of " + ui.ShortAddress(to.String()), Before: brick(tb), After: brick(tb + amount)},
+	)
+}
+
+// approveChanges previews the allowance before and after.
+func approveChanges(o, spender address, amount int64) string {
+	if o == "" {
+		return ui.Paragraph("Add your address to the form to see the allowance before and after.")
+	}
+	cur := Token.Allowance(o, spender)
+	if cur == amount {
+		return ui.Paragraph("Nothing changes: " + ui.Text(ui.ShortAddress(spender.String())) + " may already move " + ui.Text(brick(cur)) + ".")
+	}
+	b, a := "", ""
+	if cur > 0 {
+		b = brick(cur)
+	}
+	if amount > 0 {
+		a = brick(amount)
+	}
+	out := ui.Heading(3, "What changes") + ui.Changes(ui.Change{Field: "What " + ui.ShortAddress(spender.String()) + " may move", Before: b, After: a})
+	if amount > 0 && !approvals.Has(o.String()+"/"+spender.String()) && len(SpendersOf(o)) >= maxSpenders {
+		out += ui.Alert(ui.Caution, "Too many spenders", "That address already has 20 spenders approved. Revoke one first, or this transaction fails.")
+	}
+	return out
 }
