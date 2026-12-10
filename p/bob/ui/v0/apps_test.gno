@@ -72,3 +72,24 @@ func TestBoard(t *testing.T) {
 	five := Board(Lane{Title: "a"}, Lane{Title: "b"}, Lane{Title: "c"}, Lane{Title: "d"}, Lane{Title: "e"})
 	hasNot(t, "max four", five, "#### e")
 }
+
+func TestPermissions(t *testing.T) {
+	out := Permissions(
+		Permission{Who: "**owner**", Can: "Change the signer", Limit: Code("https://x"), Kind: Warning},
+		Permission{Can: "Claim", Limit: "once an hour", Kind: Success},
+		Permission{Who: "bob", Can: "Move your BRICK", Limit: "50 BRICK", Action: Link("Revoke", "/r/x")},
+		Permission{Who: "skipped"},
+	)
+	has(t, "owner", out, "**owner**", "Change the signer", "`https://x`")
+	has(t, "anyone", out, "*anyone*")
+	has(t, "action", out, "[Revoke](/r/x)")
+	hasNot(t, "skip", out, "skipped")
+	if strings.Count(strings.Split(out, "\n")[0], "|") != 6 {
+		t.Error("five columns when an action exists")
+	}
+	plain := Permissions(Permission{Can: "Claim"})
+	if strings.Count(strings.Split(plain, "\n")[0], "|") != 5 {
+		t.Error("four columns without actions")
+	}
+	eq(t, "empty", Permissions(), "")
+}

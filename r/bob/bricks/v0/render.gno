@@ -25,6 +25,8 @@ func Render(path string) string {
 		return sendPage(req)
 	case "account":
 		return accountPage(req)
+	case "approve":
+		return approvePage(req)
 	case "activity":
 		return activityPage(req)
 	case "plain":
@@ -84,6 +86,8 @@ func home(req ui.Request) string {
 			ui.Heading(3, "Latest activity")+feed(req, 6)+"\n\n"+ui.Link("All activity", req.Path("activity")),
 		),
 		ui.Section("Top holders", holdersTable(req, "balance", true, 0, 5), ui.Link("All holders", req.Path("holders"))),
+		ui.Section("Who can do what", rulesPanel(),
+			ui.Link("See what an address approved", req.Path("account"))),
 		ui.Section("How it works",
 			ui.Steps(
 				ui.Step{Title: "Install Adena", Text: "the gno.land wallet. The signing page adds this network to it for you."},
@@ -245,7 +249,7 @@ func sendPage(req ui.Request) string {
 	}
 	c := call("Transfer", action.A("to", to), action.A("amount", strconv.FormatInt(base, 10)))
 	return out + ui.Page(
-		ui.Alert(ui.Tip, "Ready to sign", "You are sending **"+ui.Text(ui.Amount(base, Decimals))+" BRICK** to "+ui.User(to, "")+". The amount is sent in base units: 1 BRICK is 1,000,000."),
+		ui.Alert(ui.Tip, "Ready to sign", "You are sending **"+ui.Text(ui.Amount(base, Decimals))+" BRICK** to "+ui.Code(to)+". The amount is sent in base units: 1 BRICK is 1,000,000."),
 		action.Review("Review the transfer", c),
 		ui.Details("Change the amount or recipient", form, false),
 		footer(),
@@ -323,6 +327,7 @@ func accountPage(req ui.Request) string {
 		),
 		claim,
 		accountActions(req, now >= next),
+		ui.Section("Spenders this address approved", spendersPanel(req, a)),
 		ui.Section("Recent activity", eventsTable(mine, "No recent activity for this address.")),
 		ui.Details("Look up another address", form, false),
 		footer(),
@@ -402,9 +407,9 @@ func feed(req ui.Request, n int) string {
 	var items []string
 	for _, e := range evs {
 		if e.Kind == "claim" {
-			items = append(items, ui.User(e.To.String(), "")+" claimed "+ui.Bold(ui.Amount(e.Amount, Decimals))+" · "+ui.Text(ui.Ago(now-e.Time)))
+			items = append(items, ui.Text(ui.ShortAddress(e.To.String()))+" claimed "+ui.Bold(ui.Amount(e.Amount, Decimals))+" · "+ui.Text(ui.Ago(now-e.Time)))
 		} else {
-			items = append(items, ui.User(e.From.String(), "")+" sent "+ui.Bold(ui.Amount(e.Amount, Decimals))+" to "+ui.User(e.To.String(), "")+" · "+ui.Text(ui.Ago(now-e.Time)))
+			items = append(items, ui.Text(ui.ShortAddress(e.From.String()))+" sent "+ui.Bold(ui.Amount(e.Amount, Decimals))+" to "+ui.Text(ui.ShortAddress(e.To.String()))+" · "+ui.Text(ui.Ago(now-e.Time)))
 		}
 	}
 	return ui.List(items...)
@@ -437,4 +442,81 @@ func accountActions(req ui.Request, canClaim bool) string {
 		return ui.Buttons(send)
 	}
 	return ui.Buttons(action.SignButton("Claim 100 BRICK", call("Claim")), send)
+}
+
+// rulesPanel lists the realm's powers, including the ones nobody has.
+func rulesPanel() string {
+	sig := ui.Italic("gnoweb's own function pages")
+	if signer != "" {
+		sig = ui.Code(signer)
+	}
+	return ui.Permissions(
+		ui.Permission{Who: holderLink(owner.Owner().String()), Can: "Change the signing page the buttons open", Limit: "now " + sig, Kind: ui.Warning},
+		ui.Permission{Can: "Claim 100 BRICK", Limit: "once an hour per address", Kind: ui.Info},
+		ui.Permission{Who: "Any holder", Can: "Send or approve their own BRICK", Limit: "up to their balance", Kind: ui.Info},
+		ui.Permission{Who: "Approved spenders", Can: "Move a holder's BRICK with TransferFrom", Limit: "up to the approved amount, until revoked", Kind: ui.Info},
+		ui.Permission{Who: ui.Italic("Nobody"), Can: "Mint outside claims, freeze accounts or take BRICK back", Limit: "not in the code", Kind: ui.Success},
+	)
+}
+
+// spendersPanel lists who o approved, with a link to change or revoke each.
+func spendersPanel(req ui.Request, o address) string {
+	var perms []ui.Permission
+	for _, sp := range SpendersOf(o) {
+		left := Token.Allowance(o, sp)
+		revoke := call("Approve", action.A("spender", sp.String()), action.A("amount", "0"))
+		change := req.Path("approve", "spender", sp.String(), "amount", ui.Decimal(float64(left)/float64(unit), Decimals))
+		perms = append(perms, ui.Permission{
+			Who:    holderLink(sp.String()),
+			Can:    "Move this address's BRICK",
+			Limit:  ui.Text(ui.Amount(left, Decimals)) + " BRICK left",
+			Action: ui.Link("Change", change) + " · " + ui.Link("Revoke", revoke.SignURL()),
+			Kind:   ui.Warning,
+		})
+	}
+	add := ui.Buttons(ui.Button("Approve a spender", req.Path("approve"), ui.Outline))
+	if len(perms) == 0 {
+		return ui.Paragraph("No spenders approved. Nobody else can move this address's BRICK.") + add
+	}
+	return ui.Permissions(perms...) + add
+}
+
+func approvePage(req ui.Request) string {
+	sp := strings.TrimSpace(req.Get("spender"))
+	amt := strings.TrimSpace(req.Get("amount"))
+	form := action.Form{Path: "approve", Fields: []action.Field{
+		action.Input{Name: "spender", Label: "Spender address (g1…), a person or a realm", Value: sp, Required: true},
+		action.Input{Name: "amount", Label: "Most they may move, in BRICK (0 revokes)", Value: amt, Required: true},
+	}}.String()
+	out := ui.Page(nav(req, "account"), ui.Title("Approve a spender", "Let another address or a realm move some of your BRICK, up to a limit. You can change or revoke it any time."))
+	if sp == "" && amt == "" {
+		return out + ui.Page(
+			ui.Alert(ui.Warning, "Only approve addresses you trust", "A spender can move up to the amount you set, to anyone, without asking again."),
+			form, footer())
+	}
+	var problems []string
+	if !address(sp).IsValid() {
+		problems = append(problems, "The spender is not a valid gno address.")
+	}
+	base, err := int64(0), ""
+	if amt != "0" {
+		base, err = parseAmount(amt)
+	}
+	if err != "" {
+		problems = append(problems, err)
+	}
+	if len(problems) > 0 {
+		return out + ui.Page(ui.Alert(ui.Warning, "Check the form", ui.List(problems...)), form, footer())
+	}
+	c := call("Approve", action.A("spender", sp), action.A("amount", strconv.FormatInt(base, 10)))
+	what := "You are letting " + ui.Code(sp) + " move up to **" + ui.Text(ui.Amount(base, Decimals)) + " BRICK** of yours. This replaces any earlier limit for them."
+	if base == 0 {
+		what = "You are revoking " + ui.Code(sp) + ". They will not be able to move any of your BRICK."
+	}
+	return out + ui.Page(
+		ui.Alert(ui.Tip, "Ready to sign", what),
+		action.Review("Review the approval", c),
+		ui.Details("Change the spender or amount", form, false),
+		footer(),
+	)
 }

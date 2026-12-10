@@ -409,6 +409,24 @@ func dataExamples() []example {
 			},
 		},
 		{
+			title: "Permissions",
+			note:  "Who can do what in a realm, before anyone trusts it: the owner's powers, what anyone can do, approved spenders, and what nobody can do. Actions are links, because table cells cannot hold buttons. BRICK's overview and account pages use it.",
+			code: `ui.Permissions(
+	ui.Permission{Who: ui.User(owner, "owner"), Can: "Change the signing page", Limit: ui.Code("https://sign.example"), Kind: ui.Warning},
+	ui.Permission{Can: "Claim 100 BRICK", Limit: "once an hour", Kind: ui.Info},
+	ui.Permission{Who: ui.User(spender, ""), Can: "Move your BRICK", Limit: "50 BRICK left", Action: ui.Link("Revoke", revokeURL), Kind: ui.Warning},
+	ui.Permission{Who: ui.Italic("Nobody"), Can: "Freeze accounts or take BRICK back", Limit: "not in the code", Kind: ui.Success},
+)`,
+			demo: func(ui.Request) string {
+				return ui.Permissions(
+					ui.Permission{Who: ui.User("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", "owner"), Can: "Change the signing page", Limit: ui.Code("https://sign.example"), Kind: ui.Warning},
+					ui.Permission{Can: "Claim 100 BRICK", Limit: "once an hour", Kind: ui.Info},
+					ui.Permission{Who: ui.User("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj", ""), Can: "Move your BRICK", Limit: "50 BRICK left", Action: ui.Link("Revoke", "#permissions"), Kind: ui.Warning},
+					ui.Permission{Who: ui.Italic("Nobody"), Can: "Freeze accounts or take BRICK back", Limit: "not in the code", Kind: ui.Success},
+				)
+			},
+		},
+		{
 			title: "Badges, pills and status",
 			note:  "A group of badges is drawn as one image, so they sit on one line.",
 			code: `ui.Badges(ui.B("Live", ui.Success), ui.B("Beta", ui.Info), ui.B("Paused", ui.Warning), ui.B("Failed", ui.Caution))

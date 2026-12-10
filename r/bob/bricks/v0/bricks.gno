@@ -23,6 +23,7 @@ const (
 	Cooldown    = time.Hour
 	maxActivity = 100
 	historyDays = 30
+	maxSpenders = 20 // approved spenders kept per holder, so storage stays bounded
 )
 
 var (
@@ -38,6 +39,7 @@ var (
 	pkgPath string // this realm's path, set at deploy
 
 	claimers   avl.Tree // address -> Claimer
+	approvals  avl.Tree // owner + "/" + spender -> spender, for listing what a holder approved
 	byBalance  avl.Tree // balanceKey(balance, address) -> address
 	holderKeys avl.Tree // address -> current byBalance key
 	daily      avl.Tree // dayKey -> Day
@@ -109,13 +111,27 @@ func Transfer(cur realm, to address, amount int64) {
 }
 
 // Approve lets spender move up to amount of the caller's BRICK.
+// An amount of 0 revokes. A holder can keep up to 20 spenders approved.
 func Approve(cur realm, spender address, amount int64) {
+	o := cur.Previous().Address()
+	k := o.String() + "/" + spender.String()
+	if amount > 0 && !approvals.Has(k) && len(SpendersOf(o)) >= maxSpenders {
+		panic("bricks: too many spenders approved; revoke one first")
+	}
 	checkErr(userTeller.Approve(0, cur, spender, amount))
+	if amount > 0 {
+		approvals.Set(k, spender)
+	} else {
+		approvals.Remove(k)
+	}
 }
 
 // TransferFrom moves BRICK the owner approved the caller to spend.
 func TransferFrom(cur realm, from, to address, amount int64) {
 	checkErr(userTeller.TransferFrom(0, cur, from, to, amount))
+	if spender := cur.Previous().Address(); Token.Allowance(from, spender) == 0 {
+		approvals.Remove(from.String() + "/" + spender.String())
+	}
 	afterTransfer(from, to, amount)
 }
 
@@ -140,6 +156,17 @@ func BalanceOf(addr address) int64 { return Token.BalanceOf(addr) }
 
 // Allowance is what spender may still move of owner's BRICK.
 func Allowance(o, spender address) int64 { return Token.Allowance(o, spender) }
+
+// SpendersOf lists the spenders o has approved and not revoked or used up.
+func SpendersOf(o address) []address {
+	var out []address
+	prefix := o.String() + "/"
+	approvals.Iterate(prefix, o.String()+"0", func(_ string, v any) bool {
+		out = append(out, v.(address))
+		return false
+	})
+	return out
+}
 
 // NextClaim is when addr may claim again, in unix seconds (0: now).
 func NextClaim(addr address) int64 {

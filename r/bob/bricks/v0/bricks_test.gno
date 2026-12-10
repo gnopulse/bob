@@ -174,3 +174,23 @@ func TestSetSigner(cur realm, t *testing.T) {
 	SetSigner(cross(cur), "")
 	uassert.True(t, strings.Contains(Render(""), "https://sign.gnopulse.xyz/?chain="))
 }
+
+func TestApprovePage(t *testing.T) {
+	blank := Render("approve")
+	if !strings.Contains(blank, "Only approve addresses you trust") {
+		t.Error("blank approve page warns")
+	}
+	if !strings.Contains(Render("approve?spender=nope&amount=1"), "not a valid gno address") {
+		t.Error("bad spender caught")
+	}
+	ok := Render("approve?spender=g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5&amount=12.5")
+	if !strings.Contains(ok, `12\.5 BRICK`) || !strings.Contains(ok, "func=Approve") {
+		t.Error("valid approval gets a review")
+	}
+	if !strings.Contains(Render("approve?spender=g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5&amount=0"), "revoking") {
+		t.Error("zero revokes")
+	}
+	if !strings.Contains(Render(""), "Who can do what") {
+		t.Error("home lists the realm's powers")
+	}
+}

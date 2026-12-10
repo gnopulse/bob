@@ -359,3 +359,49 @@ func Board(lanes ...Lane) string {
 	}
 	return Columns(cols...)
 }
+
+// ----- Permissions -----
+
+// Permission is one row of a Permissions panel: who can do what, within
+// what limit, and an optional action to change it.
+type Permission struct {
+	Who    string // markdown, usually User or a link to an account
+	Can    string // text, what they can do ("Change the signing page")
+	Limit  string // markdown, the scope or current value ("up to 50 BRICK")
+	Action string // markdown, a link such as "Revoke"; table cells cannot hold buttons
+	Kind   Kind   // Warning for powers that can hurt users, Success for guarantees
+}
+
+// Permissions lists who can do what in a realm, so a user can see the
+// powers before trusting it: the owner's rights, what anyone can do, what
+// spenders were approved, and what nobody can do. The Kind sets the icon.
+func Permissions(perms ...Permission) string {
+	var rows [][]string
+	actions := false
+	for _, p := range perms {
+		if strings.TrimSpace(p.Can) == "" {
+			continue
+		}
+		if p.Action != "" {
+			actions = true
+		}
+		name, label := kindIcon(p.Kind.valid())
+		who := oneLine(p.Who)
+		if who == "" {
+			who = Italic("anyone")
+		}
+		rows = append(rows, []string{IconLabel(name, label), who, Text(oneLine(p.Can)), oneLine(p.Limit), oneLine(p.Action)})
+	}
+	if len(rows) == 0 {
+		return ""
+	}
+	cols := []Column{{Title: ""}, {Title: "Who"}, {Title: "Can"}, {Title: "Limit"}}
+	if actions {
+		cols = append(cols, Column{Title: ""})
+	} else {
+		for i := range rows {
+			rows[i] = rows[i][:4]
+		}
+	}
+	return Table{Columns: cols, Rows: rows}.String()
+}

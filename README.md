@@ -21,12 +21,12 @@ func Render(path string) string {
 
 | Part | Path | What it is |
 | --- | --- | --- |
-| UI components | `p/bob/ui/v0` | Layout, data (stat cards, sortable tables, leaderboards, timelines, record lists), app pieces (proposal cards with a vote bar, change tables, profiles, boards), feedback, navigation, text and identity components. Every function returns markdown. |
+| UI components | `p/bob/ui/v0` | Layout, data (stat cards, sortable tables, leaderboards, timelines, record lists), app pieces (proposal cards with a vote bar, change tables, profiles, boards, permission panels), feedback, navigation, text and identity components. Every function returns markdown. |
 | Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar, gauge, uptime tracker, segment bar and bullet charts, drawn on chain as SVG. |
 | Actions | `p/bob/action/v0` | Sign buttons, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
 | SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
 | Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, four whole example pages (a token dashboard, a DAO, a bounty board, a network status page), an icon browser, and a playground. |
-| Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, whose whole page is built with Bob. |
+| Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, transfers and spender approvals, whose whole page is built with Bob. |
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
 | Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
 
