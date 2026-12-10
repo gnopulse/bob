@@ -6,11 +6,12 @@
 package bricks
 
 import (
-	"strconv"
 	"chain/runtime"
+	"strconv"
 	"strings"
 	"time"
 
+	"gno.land/p/bob/action/v0"
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/grc20/v0"
 	"gno.land/p/nt/ownable/v0"
@@ -140,8 +141,8 @@ func TransferFrom(cur realm, from, to address, amount int64) {
 // only. An empty URL goes back to Bob's default.
 func SetSigner(cur realm, url string) {
 	owner.AssertOwnedBy(cur.Previous().Address())
-	if url != "" && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://127.0.0.1") {
-		panic("bricks: signer must be an https URL")
+	if url != "" && !action.ValidSigner(url) {
+		panic("bricks: signer must be an https URL without a query")
 	}
 	signer = url
 }
@@ -301,4 +302,3 @@ func checkErr(err error) {
 		panic(err.Error())
 	}
 }
-

@@ -114,6 +114,26 @@ func (c Call) Validate() error {
 	return nil
 }
 
+// ValidSigner reports whether u can be a signing page: an https URL, or
+// http on this machine (127.0.0.1 or localhost) for local testing, with no
+// query or fragment.
+func ValidSigner(u string) bool {
+	if strings.ContainsAny(u, "?# ") {
+		return false
+	}
+	if strings.HasPrefix(u, "https://") {
+		rest := u[len("https://"):]
+		return rest != "" && rest[0] != '/'
+	}
+	for _, host := range []string{"http://127.0.0.1", "http://localhost"} {
+		if strings.HasPrefix(u, host) {
+			rest := u[len(host):]
+			return rest == "" || rest[0] == ':' || rest[0] == '/'
+		}
+	}
+	return false
+}
+
 // SignURL is the link to the signing page with this call filled in, or ""
 // when the call is not valid.
 func (c Call) SignURL() string {
@@ -124,10 +144,7 @@ func (c Call) SignURL() string {
 	if base == "" {
 		base = DefaultSigner
 	}
-	if !strings.HasPrefix(base, "https://") && !strings.HasPrefix(base, "http://127.0.0.1") && !strings.HasPrefix(base, "http://localhost") {
-		return ""
-	}
-	if strings.ContainsAny(base, "?#") {
+	if !ValidSigner(base) {
 		return ""
 	}
 	q := []string{

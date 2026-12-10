@@ -4,7 +4,9 @@ Packages and realms on gno.land are permanent: once added, a path cannot be chan
 
 ## 1. Pick a namespace
 
-You can deploy under a name you registered in `r/sys/users`, or under your own address (`gno.land/r/g1.../`). Build a copy of the packages rewritten for it:
+You can deploy under a name you registered, or under your own address (`gno.land/r/g1.../`). On onyx, names are registered at `r/sys/namereg/v0` for free and must look like `nym-<stem><digits>`: a stem of 5 to 13 lowercase letters and exactly 3 digits, such as `nym-bobkit001`. Short names like `bob` are only granted by GovDAO. A name covers both `p/<name>/` and `r/<name>/`.
+
+Build a copy of the packages rewritten for it:
 
 ```bash
 scripts/build-deploy.sh <namespace>

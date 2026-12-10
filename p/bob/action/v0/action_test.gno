@@ -197,3 +197,19 @@ func TestForm(t *testing.T) {
 		t.Errorf("form broken inside columns:\n%s", col)
 	}
 }
+
+func TestValidSigner(t *testing.T) {
+	good := []string{"https://sign.example.com/", "https://x.io", "http://127.0.0.1:8090/sign/", "http://localhost", "http://localhost/sign/"}
+	bad := []string{"", "http://sign.example.com/", "https://", "https:///x", "http://127.0.0.1.evil.com/", "http://localhost.evil.com",
+		"https://x.io/?a=1", "https://x.io/#f", "javascript:alert(1)", "https://x.io/ a"}
+	for _, u := range good {
+		if !ValidSigner(u) {
+			t.Errorf("ValidSigner(%q) = false, want true", u)
+		}
+	}
+	for _, u := range bad {
+		if ValidSigner(u) {
+			t.Errorf("ValidSigner(%q) = true, want false", u)
+		}
+	}
+}

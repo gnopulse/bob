@@ -170,7 +170,7 @@ func TestSetSigner(cur realm, t *testing.T) {
 
 	SetSigner(cross(cur), "https://sign.example/")
 	uassert.True(t, strings.Contains(Render(""), "https://sign.example/?chain="))
-	uassert.AbortsWithMessage(t, cur, "bricks: signer must be an https URL", func() { SetSigner(cross(cur), "javascript:alert(1)") })
+	uassert.AbortsWithMessage(t, cur, "bricks: signer must be an https URL without a query", func() { SetSigner(cross(cur), "javascript:alert(1)") })
 	SetSigner(cross(cur), "")
 	uassert.True(t, strings.Contains(Render(""), "https://sign.gnopulse.xyz/?chain="))
 }

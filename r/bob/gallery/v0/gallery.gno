@@ -32,8 +32,8 @@ func init(cur realm) {
 // Owner only; an empty URL goes back to Bob's default.
 func SetSigner(cur realm, url string) {
 	owner.AssertOwnedBy(cur.Previous().Address())
-	if url != "" && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://127.0.0.1") {
-		panic("gallery: signer must be an https URL")
+	if url != "" && !action.ValidSigner(url) {
+		panic("gallery: signer must be an https URL without a query")
 	}
 	signer = url
 }

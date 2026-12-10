@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ns="${1:-}"
-if ! [[ "$ns" =~ ^([a-z][a-z0-9_]{2,}|g1[02-9ac-hj-np-z]{38})$ ]]; then
+if ! [[ "$ns" =~ ^([a-z][a-z0-9_-]{2,}|g1[02-9ac-hj-np-z]{38})$ ]]; then
   echo "usage: $0 <namespace>   (a registered name or a g1 address)" >&2
   exit 2
 fi
