@@ -450,6 +450,12 @@ func accountActions(req ui.Request, addr string, canClaim bool) string {
 	return ui.Buttons(action.SignButton("Claim 100 BRICK", call("Claim")), send)
 }
 
+// holderTextLink is holderLink without the identicon, for wide tables where
+// an image would shrink on a phone.
+func holderTextLink(addr string) string {
+	return ui.Link(ui.ShortAddress(addr), ui.RealmURL(pkgPath)+":account?addr="+addr)
+}
+
 // rulesPanel lists the realm's powers, including the ones nobody has.
 func rulesPanel() string {
 	sig := ui.Italic("gnoweb's own function pages")
@@ -457,7 +463,7 @@ func rulesPanel() string {
 		sig = ui.Code(signer)
 	}
 	return ui.Permissions(
-		ui.Permission{Who: holderLink(owner.Owner().String()), Can: "Change the signing page the buttons open", Limit: "now " + sig, Kind: ui.Warning},
+		ui.Permission{Who: holderTextLink(owner.Owner().String()), Can: "Change the signing page the buttons open", Limit: "now " + sig, Kind: ui.Warning},
 		ui.Permission{Can: "Claim 100 BRICK", Limit: "once an hour per address", Kind: ui.Info},
 		ui.Permission{Who: "Any holder", Can: "Send or approve their own BRICK", Limit: "up to their balance", Kind: ui.Info},
 		ui.Permission{Who: "Approved spenders", Can: "Move a holder's BRICK with TransferFrom", Limit: "up to the approved amount, until revoked", Kind: ui.Info},
@@ -473,7 +479,7 @@ func spendersPanel(req ui.Request, o address) string {
 		revoke := call("Approve", action.A("spender", sp.String()), action.A("amount", "0"))
 		change := req.Path("approve", "spender", sp.String(), "amount", ui.Decimal(float64(left)/float64(unit), Decimals), "from", o.String())
 		perms = append(perms, ui.Permission{
-			Who:    holderLink(sp.String()),
+			Who:    holderTextLink(sp.String()),
 			Can:    "Move this address's BRICK",
 			Limit:  ui.Text(ui.Amount(left, Decimals)) + " BRICK left",
 			Action: ui.Link("Change", change) + " · " + ui.Link("Revoke", revoke.SignURL()),

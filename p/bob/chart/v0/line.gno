@@ -10,7 +10,7 @@ import (
 // blocks, rounds). Set o.Area to fill under the lines.
 func Line(title string, labels []string, series []Series, o Options) string {
 	title = oneLine(title)
-	w, h := o.size(640, 260)
+	w, h := o.size(480, 240)
 	series = nonEmpty(series)
 	if len(labels) == 0 || len(series) == 0 {
 		return empty(title, w, h)

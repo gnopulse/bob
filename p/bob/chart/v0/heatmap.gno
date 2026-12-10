@@ -22,7 +22,7 @@ func Heatmap(title string, rows, cols []string, values [][]float64, o Options) s
 	if len(cols) > 60 {
 		cols = cols[:60]
 	}
-	w, _ := o.size(640, 0)
+	w, _ := o.size(480, 0)
 	if len(rows) == 0 || len(cols) == 0 {
 		return empty(title, w, 160)
 	}

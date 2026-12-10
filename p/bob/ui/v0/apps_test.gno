@@ -75,21 +75,17 @@ func TestBoard(t *testing.T) {
 
 func TestPermissions(t *testing.T) {
 	out := Permissions(
-		Permission{Who: "**owner**", Can: "Change the signer", Limit: Code("https://x"), Kind: Warning},
+		Permission{Who: "owner", Can: "Change the signer", Limit: "now " + Code("https://x"), Kind: Warning},
 		Permission{Can: "Claim", Limit: "once an hour", Kind: Success},
-		Permission{Who: "bob", Can: "Move your BRICK", Limit: "50 BRICK", Action: Link("Revoke", "/r/x")},
+		Permission{Who: "bob", Can: "Move your BRICK", Limit: "50 BRICK left", Action: Link("Revoke", "/r/x")},
 		Permission{Who: "skipped"},
 	)
-	has(t, "owner", out, "**owner**", "Change the signer", "`https://x`")
-	has(t, "anyone", out, "*anyone*")
-	has(t, "action", out, "[Revoke](/r/x)")
+	has(t, "owner", out, "**owner**: Change the signer, now `https://x`")
+	has(t, "anyone", out, "***Anyone***: Claim, once an hour")
+	has(t, "action", out, "50 BRICK left · [Revoke](/r/x)")
 	hasNot(t, "skip", out, "skipped")
-	if strings.Count(strings.Split(out, "\n")[0], "|") != 6 {
-		t.Error("five columns when an action exists")
-	}
-	plain := Permissions(Permission{Can: "Claim"})
-	if strings.Count(strings.Split(plain, "\n")[0], "|") != 5 {
-		t.Error("four columns without actions")
+	if strings.Count(out, "\n- ") != 2 || !strings.HasPrefix(out, "- ") {
+		t.Error("three list items")
 	}
 	eq(t, "empty", Permissions(), "")
 }

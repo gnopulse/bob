@@ -29,7 +29,7 @@ type Tick struct {
 // the strip, so the colors are never the only signal.
 func Tracker(title string, ticks []Tick, o Options) string {
 	title = oneLine(title)
-	w, _ := o.size(640, 0)
+	w, _ := o.size(480, 0)
 	if len(ticks) > 90 {
 		ticks = ticks[len(ticks)-90:]
 	}
@@ -156,7 +156,7 @@ func longestRun(ticks []Tick, s State) (int, int) {
 // into "Other".
 func Segments(title string, points []Point, o Options) string {
 	title = oneLine(title)
-	w, _ := o.size(640, 0)
+	w, _ := o.size(480, 0)
 	var ps []Point
 	total := 0.0
 	for _, p := range points {
@@ -235,7 +235,7 @@ func Segments(title string, points []Point, o Options) string {
 // target, plus room.
 func Bullet(title string, value, target, max float64, o Options) string {
 	title = oneLine(title)
-	w, _ := o.size(640, 0)
+	w, _ := o.size(480, 0)
 	value, target, max = clean(value), clean(target), clean(max)
 	if max <= 0 {
 		max = maxF(value, target) * 1.15

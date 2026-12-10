@@ -128,8 +128,8 @@ func validColor(c string) bool {
 }
 
 const (
-	fontSize   = 12.0
-	titleSize  = 14.0
+	fontSize   = 13.0
+	titleSize  = 15.0
 	labelColor = svg.Ink
 )
 

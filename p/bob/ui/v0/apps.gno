@@ -167,7 +167,10 @@ func Changes(changes ...Change) string {
 		if c.After == "" {
 			after = Italic("none")
 		}
-		rows = append(rows, []string{Bold(f), before, after, Status(kind, mark)})
+		// A text label with an inline icon: an image badge would shrink in a
+		// narrow table on a phone.
+		name, _ := kindIcon(kind)
+		rows = append(rows, []string{Bold(f), before, after, IconLabel(name, strings.ToLower(mark)) + " " + mark})
 	}
 	if len(rows) == 0 {
 		return ""
@@ -255,7 +258,7 @@ func (p Proposal) String() string {
 // VoteBar draws yes, no and abstain as one bar, with the totals and, when
 // quorum is set, a marker where the quorum falls and whether it is met.
 func VoteBar(yes, no, abstain, quorum float64) string {
-	const w, barH = 480.0, 14.0
+	const w, barH = 400.0, 14.0 // sits in a card; narrow so its text stays readable on a phone
 	if yes < 0 {
 		yes = 0
 	}
@@ -369,43 +372,40 @@ func Board(lanes ...Lane) string {
 // Permission is one row of a Permissions panel: who can do what, within
 // what limit, and an optional action to change it.
 type Permission struct {
-	Who    string // markdown, usually User or a link to an account
+	Who    string // markdown, usually a link to an account; a short text link reads best on a phone
 	Can    string // text, what they can do ("Change the signing page")
 	Limit  string // markdown, the scope or current value ("up to 50 BRICK")
-	Action string // markdown, a link such as "Revoke"; table cells cannot hold buttons
+	Action string // markdown, a link such as "Revoke"
 	Kind   Kind   // Warning for powers that can hurt users, Success for guarantees
 }
 
 // Permissions lists who can do what in a realm, so a user can see the
 // powers before trusting it: the owner's rights, what anyone can do, what
 // spenders were approved, and what nobody can do. The Kind sets the icon.
+// It is a list, not a table, so it wraps cleanly on a phone.
 func Permissions(perms ...Permission) string {
-	var rows [][]string
-	actions := false
+	var b strings.Builder
 	for _, p := range perms {
-		if strings.TrimSpace(p.Can) == "" {
+		can := strings.TrimSpace(oneLine(p.Can))
+		if can == "" {
 			continue
-		}
-		if p.Action != "" {
-			actions = true
 		}
 		name, label := kindIcon(p.Kind.valid())
 		who := oneLine(p.Who)
 		if who == "" {
-			who = Italic("anyone")
+			who = Italic("Anyone")
 		}
-		rows = append(rows, []string{IconLabel(name, label), who, Text(oneLine(p.Can)), oneLine(p.Limit), oneLine(p.Action)})
+		line := "- " + IconLabel(name, label) + " **" + who + "**: " + Text(can)
+		if l := oneLine(p.Limit); l != "" {
+			line += ", " + l
+		}
+		if a := oneLine(p.Action); a != "" {
+			line += " · " + a
+		}
+		b.WriteString(line + "\n")
 	}
-	if len(rows) == 0 {
+	if b.Len() == 0 {
 		return ""
 	}
-	cols := []Column{{Title: ""}, {Title: "Who"}, {Title: "Can"}, {Title: "Limit"}}
-	if actions {
-		cols = append(cols, Column{Title: ""})
-	} else {
-		for i := range rows {
-			rows[i] = rows[i][:4]
-		}
-	}
-	return Table{Columns: cols, Rows: rows}.String()
+	return b.String() + "\n"
 }

@@ -21,7 +21,7 @@ func Bar(title string, points []Point, o Options) string {
 // side by side, or stacked when o.Stacked is set.
 func Bars(title string, labels []string, series []Series, o Options) string {
 	title = oneLine(title)
-	w, h := o.size(640, 260)
+	w, h := o.size(480, 240)
 	series = nonEmpty(series)
 	if len(labels) == 0 || len(series) == 0 {
 		return empty(title, w, h)
@@ -165,7 +165,7 @@ func HBar(title string, points []Point, o Options) string {
 	if o.Height <= 0 {
 		o.Height = dh
 	}
-	w, h := o.size(640, dh)
+	w, h := o.size(480, dh)
 	if len(points) == 0 {
 		return empty(title, w, maxF(h, 120))
 	}
