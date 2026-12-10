@@ -330,6 +330,8 @@ func accountPage(req ui.Request) string {
 }
 
 // rankOf is the position of a byBalance key, 1 for the largest holder.
+// It walks every larger holder, so it costs more as holders grow; fine for
+// a demo token, but a large token would keep counts in its index instead.
 func rankOf(key string) int {
 	n := 0
 	byBalance.Iterate("", key, func(_ string, _ any) bool { n++; return false })

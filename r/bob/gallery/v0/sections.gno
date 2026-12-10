@@ -472,7 +472,7 @@ chart.Bars("Fees by source", months, fees, chart.Options{Stacked: true, ShowValu
 		},
 		{
 			title: "Line and area",
-			note:  "Long series are averaged down to 240 points, so a chart stays the same size however much history it gets.",
+			note:  "Long series are averaged down to 240 points (MaxPoints changes it, up to 1,000), so a chart stays the same size however much history it gets. For counts, set Sum: true so merged points add up instead of averaging. The alt text says how points were merged.",
 			code: `chart.Line("Holders", days, []chart.Series{{Name: "Holders", Values: holders}}, chart.Options{Area: true})
 chart.Line("Volume", days, []chart.Series{{Name: "BRICK", Values: a}, {Name: "GNOT", Values: b}}, chart.Options{Suffix: " GNOT"})`,
 			demo: func(ui.Request) string {
@@ -682,7 +682,7 @@ func textExamples() []example {
 	return []example{
 		{
 			title: "Safe text",
-			note:  "Text escapes markdown, so whatever a user typed shows as typed.",
+			note:  "Text escapes markdown, so whatever a user typed shows as typed. Paragraph escapes too; use Markdown for a paragraph built from Bold, Link and the other helpers, never from raw user input.",
 			code: `ui.Text("**not bold** [not a link](javascript:alert(1))")
 ui.Bold(name) + " " + ui.Italic(note) + " " + ui.Code(path)
 ui.Link("Docs", "https://docs.gno.land") // unsafe links are dropped`,
