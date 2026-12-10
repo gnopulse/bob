@@ -81,15 +81,18 @@ func demoCall(fn string, args ...action.Arg) action.Call {
 }
 
 func nav(req ui.Request, active string) string {
+	// See it and try it first, then the component reference.
 	tabs := []ui.Tab{{Label: "Home", Href: req.Path("")}}
 	for _, s := range sections() {
 		tabs = append(tabs, ui.Tab{Label: s.title, Href: req.Path(s.slug)})
+		if s.slug == "start" {
+			tabs = append(tabs,
+				ui.Tab{Label: "Examples", Href: req.Path("examples")},
+				ui.Tab{Label: "Playground", Href: req.Path("playground")},
+			)
+		}
 	}
-	tabs = append(tabs,
-		ui.Tab{Label: "Examples", Href: req.Path("examples")},
-		ui.Tab{Label: "Icons", Href: req.Path("icons")},
-		ui.Tab{Label: "Playground", Href: req.Path("playground")},
-	)
+	tabs = append(tabs, ui.Tab{Label: "Icons", Href: req.Path("icons")})
 	crumbs := []ui.Crumb{{Label: "Bob", Href: req.Path("")}}
 	if active != "" {
 		crumbs[0] = ui.Crumb{Label: "Bob", Href: req.Path("")}
