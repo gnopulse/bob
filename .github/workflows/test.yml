@@ -14,11 +14,12 @@ jobs:
     env:
       BOB_TOOLS: ${{ github.workspace }}/../bob-tools
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: "1.25"
-      - uses: actions/setup-node@v4
+          cache: false
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - uses: actions/cache@v4

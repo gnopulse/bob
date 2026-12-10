@@ -12,7 +12,7 @@ gno lint ./p/... ./r/...
 echo "== gno test"
 gno test ./p/... ./r/...
 echo "== signing page"
-node --test web/sign
+node --test web/sign/core.test.js
 node --check web/deploy/deploy.js
 echo "== consistency"
 python3 scripts/check_palette.py

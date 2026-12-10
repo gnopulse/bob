@@ -1,4 +1,4 @@
-// Run with: node --test web/sign
+// Run with: node --test web/sign/core.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("./core.js");
