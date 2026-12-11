@@ -75,6 +75,8 @@ gnokey maketx addpkg -pkgdir . -pkgpath gno.land/r/<you>/<yourapp>/v0 \
 
 Onyx holds new code until one of its package approvers enables it; [docs/deploy.md](docs/deploy.md) covers namespaces, inert mode and costs.
 
+Using an AI assistant? Point it at [`llms.txt`](llms.txt): it holds the guide, the gnoweb rules, a tested example and every function Bob has.
+
 ## What is in the repo
 
 | Part | Path | What it is |
@@ -88,6 +90,8 @@ Onyx holds new code until one of its package approvers enables it; [docs/deploy.
 | Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
 | Deploy page | `web/deploy/` | A local page that registers a namespace and sends the packages with Adena. |
 | Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
+| Tip jar | `r/bob/dev/tipjar/v0` | The complete example in `llms.txt`: GNOT sent with a call, a paged table, a chart and a reviewed sign button. Not deployed. |
+| AI guide | `llms.txt` | Everything an AI assistant needs to build with Bob: the guide, the rules, a tested example and the full API reference. Regenerate with `scripts/gen-llms.sh`. |
 
 ## How signing works
 

@@ -18,4 +18,5 @@ echo "== consistency"
 python3 scripts/check_palette.py
 python3 scripts/check_icons.py
 python3 scripts/check_networks.py
+scripts/gen-llms.sh --check
 echo "all checks passed"

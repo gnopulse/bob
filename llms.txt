@@ -1,0 +1,1445 @@
+# Bob
+
+> Bob is a UI kit for gno.land realms. A realm's `Render` returns markdown and gnoweb shows it as the page; Bob's functions return that markdown, so a realm gets stat cards, sortable tables, charts, badges, alerts, forms, tabs and buttons that open a wallet, with no frontend, no JavaScript and no CSS of its own. Charts and badges are SVG images drawn on chain. The one hosted piece is a static signing page that hands a call to the Adena wallet.
+
+This file is for AI assistants and developers who build realm pages with Bob. Part 1 is the guide: how Bob thinks, what to reach for, the rules gnoweb imposes, and a complete tested example. Part 2 is the full API reference of every package, generated from the source with `gno doc`. Read both before writing code: every exported function and type Bob has is listed in part 2, so if something is not there, Bob does not have it.
+
+Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.8.1, the version whose gnoweb onyx-1 and gnoland-1 serve.
+
+## Links
+
+- Gallery, the live documentation (every component next to its code): https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0
+  - Sections: `:start`, `:layout`, `:data`, `:charts`, `:actions`, `:feedback`, `:text`, plus `:examples` (five whole pages: a token dashboard, a DAO, a bounty board, a network status page, and a live GovDAO and validator page), `:playground` (try a component with your own values and copy the code) and `:icons` (all 497 icon names gnoweb can draw, searchable). Append the section to the gallery URL, e.g. `.../gallery/v0:charts`.
+- BRICK, the demo app (a free test token with a faucet, transfers, spender approvals, a sortable holders table, an activity feed and charts, its whole page built with Bob): https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v0
+- Signing page: https://sign.gnopulse.xyz/
+- Starter realm to copy (a guestbook): `r/bob/dev/starter/v0` in the repo
+- The example in this file, compiled and tested: `r/bob/dev/tipjar/v0` in the repo
+- Deploying: `docs/deploy.md` in the repo
+
+## Import paths
+
+Bob's packages are deployed on onyx-1. You import them; you do not deploy them.
+
+| Package | On onyx-1 | In a local gnodev started from the Bob repo |
+| --- | --- | --- |
+| Components | `gno.land/p/nym-bobkit001/ui/v0` | `gno.land/p/bob/ui/v0` |
+| Charts | `gno.land/p/nym-bobkit001/chart/v0` | `gno.land/p/bob/chart/v0` |
+| Wallet actions and forms | `gno.land/p/nym-bobkit001/action/v0` | `gno.land/p/bob/action/v0` |
+| SVG engine (rarely needed directly) | `gno.land/p/nym-bobkit001/svg/v0` | `gno.land/p/bob/svg/v0` |
+
+The package names are `ui`, `chart`, `action` and `svg` whichever path you use. The reference in part 2 shows the `bob` paths; on onyx, replace `gno.land/p/bob/` with `gno.land/p/nym-bobkit001/`. Bob is not on gnoland-1 (mainnet) yet, but `action` already knows the gnoland-1 chain.
+
+## How Bob works
+
+1. **Every function returns a string of markdown.** `Render(path string) string` returns what you build. You can mix Bob's output with your own markdown freely.
+2. **Block components** (Title, Section, Stats, Table, Alert, charts and so on) end with a blank line, so they concatenate safely. **Inline components** (Badge, Icon, Button, Link, Bold, Code, Mark) return one line and go inside paragraphs, table cells and lists. Use `ui.Page(blocks...)` to join blocks; it is plain concatenation with the spacing fixed.
+3. **Text versus markdown arguments: the safety contract.** Each argument is documented as either *text* or *markdown*.
+   - *Text* (labels, titles, `Stat.Value`, `Record.Summary`, most struct fields marked `// text`) is always escaped. A user's name or message there cannot become a link, an image, a heading or a button. Pass raw user input to text arguments directly.
+   - *Markdown* (card bodies, table cells, section bodies, `Alert` body, `KeyValue` values, `Details` body) is trusted. Build it from other Bob components. Never put user input there raw: wrap it with `ui.Text(s)` (inline, one line, everything escaped) or `ui.UserMarkdown(s)` (keeps paragraphs, emphasis, links and code but no headings, tables or gno-* tags).
+   - Whatever a markdown argument holds, it cannot break out of its component: a table cell cannot add a column, a card body cannot close its card, an open code fence is closed.
+4. **Links are sanitized.** `ui.Link`, `ui.Button` and every `Href` accept relative paths, https, http and mailto; anything else (`javascript:`, `data:`, `//host`) is dropped.
+5. **Charts and badges are images.** They are SVG documents embedded as base64 data URIs, with alt text that says what they show. Their colors are chosen to read on both gnoweb's light and dark themes, because an image cannot follow the theme switch.
+6. **Pages are free to load but have a ceiling.** Rendering is a query: visitors pay nothing. A single render may use at most 3,000,000,000 gas and return at most 8 MiB. Charts cap their own data (see the chart section) so their cost stays bounded.
+
+## Routing, URLs and input
+
+gnoweb calls `Render` with everything after the realm path and a colon: `/r/you/app/v0:holders?sort=balance&page=2` calls `Render("holders?sort=balance&page=2")`.
+
+```go
+var pkgPath string
+
+func init(cur realm) { pkgPath = cur.PkgPath() }
+
+func Render(path string) string {
+	req := ui.ParseRequest(ui.RealmURL(pkgPath), path)
+	switch req.Route {
+	case "":
+		return home(req)
+	case "holders":
+		return holders(req)
+	}
+	return ui.Empty("search", "Page not found", "", ui.Button("Home", req.Path("")))
+}
+```
+
+- `req.Route` is the part before `?`; `req.Get`, `req.Has`, `req.Int(key, def, min, max)` and `req.Bool` read the query. `req.Int` clamps, so a hand-edited URL cannot ask for page 1,000,000.
+- `req.Path("holders", "page", "2")` builds a link to a route; `req.With("page", "3")` keeps the current route and query and replaces one value (an empty value removes the key). Use `req.With` for pagers and filters so other query values survive.
+- **Forms.** `action.Form{Path: "send", Fields: ...}.String()` renders a gnoweb form. Without `Exec`, submitting it reloads your realm at `Path` with the fields in the query, which you read with `req`. That is how a page takes input: searches, filters, and the arguments of a call to review before signing. With `Exec: "FuncName"`, gnoweb instead shows the gnokey command for that function, filled in as the visitor types. Field types: `Input` (Type text, number, email, tel or password), `TextArea` (2 to 10 rows), `Select`, `Radio`, `Checkbox`. A form cannot submit to another site, so it cannot open a wallet: the wallet step is always a sign button on the page the form leads to.
+- **Pagination:** `ui.Pager(current, total, func(p int) string { return req.With("page", strconv.Itoa(p)) })`. Nothing shows when there is one page.
+- **Sorting:** give `ui.Table` columns a `SortKey`, set `SortBy` and `Desc` from the query, and a `SortLink` that returns the URL for a key and order. Headers become sort links that flip the order when clicked again. You still sort the rows yourself.
+- **Tabs:** `ui.Tabs(req.Path(req.Route), ui.Tab{Label: "Overview", Href: req.Path("")}, ...)`; the tab whose Href equals the first argument is filled.
+
+## Wallet actions: sign buttons
+
+gnoweb pages cannot talk to a wallet. A Bob sign button is a link to the signing page with the call in its query string. The signing page then:
+
+1. refuses anything it does not fully understand: an unknown chain, an unknown query parameter, a path that is not a realm (`gno.land/r/...`), a function that is not exported;
+2. asks the chain (`vm/qfuncs`) whether the function exists and shows its real parameter names and types next to the values, warning when a value cannot parse as its type;
+3. reads the chain's gas price and shows the fee, and that a storage deposit may apply;
+4. calls Adena only when the visitor presses Connect and then Sign. Nothing is sent on page load. If Adena never answers, it watches the account's sequence number to tell whether the transaction went through.
+
+It signs only for chains in its built-in table, which `action.Networks()` mirrors: `gnoland-1` (gno.land), `onyx-1` (Onyx testnet) and `dev` (a local gnodev at 127.0.0.1). A call with no `Chain` uses the chain the page is rendered on.
+
+```go
+c := action.Call{
+	Pkg:  pkgPath,                    // a gno.land/r/ realm path; usually your own
+	Func: "Transfer",                 // an exported function
+	Args: []action.Arg{action.A("to", "g1..."), action.A("amount", "1000000")},
+	Send: "5000000ugnot",             // optional coins sent with the call
+	Gas:  50_000_000,                 // optional; DefaultGas (30,000,000) when 0
+}
+page := ui.Page(
+	action.SignButton("Send", c),                  // a button that opens the signing page
+	action.SignButton("Send (outlined)", c, ui.Variant(ui.Caution), ui.Outline),
+	action.Review("Check the transfer", c),        // network, realm, function, each argument, coins, then the button and the gnokey command folded
+	action.HelpLink("Run it with gnokey", c),      // a link to gnoweb's own function page, prefilled
+)
+cmd := c.Command("mykey") // the gnokey command as text
+url := c.SignURL()        // the bare signing link, "" if the call is invalid
+```
+
+- **Every argument is a string**, in the function's parameter order, named as in its signature. Numbers are decimal (`"1000000"`), addresses are `g1...` strings, booleans are `"true"` or `"false"`. The signing page converts and checks them against the real types.
+- **The name matters.** `Arg.Name` labels the value on the signing page and prefills gnoweb's function page. Use the parameter name.
+- **Limits** (`Call.Validate` enforces them): at most 16 arguments, each at most 1,024 bytes; gas from 1 to 1,000,000,000; `Send` must be coins like `1000ugnot`; the chain must be known. An invalid call renders as a visible warning in place of the button, never as a broken link.
+- **Gas** is paid in full whether used or not. 30M covers a typical call including loading a realm with several imports (about 6M alone). Measure your heaviest call with gnodev and set `Gas` with some margin; BRICK sets 50M for calls that measure about 12.5M.
+- **Review before signing anything the visitor typed.** Pattern: a form (no `Exec`) leads to a route; that route validates the input with the same check the function uses, shows `ui.Alert(ui.Warning, ...)` and the form again on error, and otherwise shows `action.Review(...)` and the form folded in `ui.Details`. The starter and the example below do exactly this.
+- **Your own signing page.** `Call.Signer` overrides `action.DefaultSigner` (`https://sign.gnopulse.xyz/`). It must be https, or http on 127.0.0.1 or localhost for testing, with no query. Realms that might move it keep the URL in a variable the owner can change, as BRICK does:
+
+```go
+import "gno.land/p/nt/ownable/v0"
+
+var (
+	owner  *ownable.Ownable
+	signer string // "" means action.DefaultSigner
+)
+
+func init(cur realm) { owner = ownable.NewWithAddress(cur.Previous().Address()) }
+
+// SetSigner points the page's sign buttons at another signing page. Owner only.
+func SetSigner(cur realm, url string) {
+	owner.AssertOwnedBy(cur.Previous().Address())
+	if url != "" && !action.ValidSigner(url) {
+		panic("signer must be an https URL without a query")
+	}
+	signer = url
+}
+```
+
+- **Building a link by hand** (outside gno): `https://sign.gnopulse.xyz/?chain=onyx-1&pkg=gno.land%2Fr%2Fyou%2Fapp%2Fv0&func=Claim&arg=100&name=amount&send=1000ugnot&gas=30000000`. Parameters: `chain`, `pkg`, `func`, then `arg` and `name` in pairs per argument in order, optional `send`, `gas`. Any other parameter is refused.
+- **Storage deposits.** A call that stores new data locks 100 ugnot per stored byte on gno.land, on top of the fee. Bounded data (capped lists, rolling day counts) keeps that small. Tell visitors when a call stores a lot; the signing page already warns that a deposit may apply.
+
+## Which component do I use?
+
+| I want | Use |
+| --- | --- |
+| The page heading | `ui.Title(title, subtitle)`: the only level-1 heading |
+| A banner with a call to action | `ui.Hero(title, text, ui.Button(...))` |
+| A titled section (listed in the page's table of contents) | `ui.Section(title, body...)`; `ui.Heading(level, s)` for a bare heading |
+| Headline numbers | `ui.Stats(ui.Stat{Label, Value, Icon, Delta, Trend, Note, Href}...)`: three per row, four as two by two |
+| Side by side content | `ui.Columns(col1, col2, ...)`; `ui.Grid(perRow, cells...)` for many equal cells |
+| Boxes with a title, link and body | `ui.Card{...}.String()`, `ui.Cards(perRow, cards...)`; `ui.Frame(body...)` for a plain bordered box |
+| A data table | `ui.Table{Columns, Rows, Empty, SortBy, Desc, SortLink}.String()` |
+| A phone-friendly list of items with details | `ui.Records(ui.Record{Summary, Kind, When, Fields, Links}...)` |
+| A ranking with medals and score bars | `ui.Leaderboard(entries...)`, later pages `ui.LeaderboardPage(start, leader, entries...)` |
+| History or a changelog | `ui.Timeline(ui.Event{...}...)` |
+| Progress through steps | `ui.Steps(ui.Step{...}...)` |
+| A percentage bar | `ui.Progress(value, max, label, width)` |
+| A status in a table cell | `ui.Mark(kind, text)` (reads at any width) |
+| A status dot outside tables | `ui.Status(kind, text)` |
+| Small colored labels | `ui.Badge(label, kind)`, `ui.Pill(label, value, kind)`, several on one line: `ui.Badges(ui.B(...), ui.BP(...))` |
+| A callout | `ui.Alert(kind, title, body)`, collapsed: `ui.FoldedAlert(...)` |
+| Something to expand | `ui.Details(summary, body, open)` |
+| An empty list or a 404 | `ui.Empty(icon, title, text, action)` |
+| Navigation | `ui.Tabs`, `ui.Breadcrumb`, `ui.Pager`, `ui.Button`, `ui.Buttons(...)` for a row |
+| A governance proposal | `ui.Proposal{...}.String()`, vote split alone: `ui.VoteBar(yes, no, abstain, quorum)` |
+| What a proposal or upgrade changes | `ui.Changes(ui.Change{Field, Before, After}...)` |
+| Who can do what in your realm | `ui.Permissions(ui.Permission{Who, Can, Limit, Action, Kind}...)` |
+| A kanban board | `ui.Board(ui.Lane{Title, Cards}...)`, at most four lanes |
+| A member or person | `ui.Profile{...}.String()` |
+| An address | `ui.Address(addr)` (identicon and short address), with a name: `ui.User(addr, name)`, as text: `ui.ShortAddress(addr)`, picture only: `ui.Identicon(seed, size)` |
+| Labeled values | `ui.KeyValue(label, value, ...)` |
+| An icon | `ui.Icon(name)`, meaningful to screen readers: `ui.IconLabel(name, label)`; names in the gallery's `:icons` |
+| Numbers | `ui.Number(1234567)` → 1,234,567; `ui.Amount(1234500000, 6)` → 1,234.5; `ui.Compact(5.6e6)` → 5.6M; `ui.Decimal(f, n)`; `ui.Percent(0.123, 1)` → 12.3%; `ui.Plural(n, "member", "members")`; `ui.Ago(seconds)` → 3h ago |
+| Text | `ui.Paragraph(s)` (plain), `ui.Markdown(md)` (trusted), `ui.UserMarkdown(s)` (a user's post), `ui.Text(s)` (escape for inline), `ui.Bold`, `ui.Italic`, `ui.Code`, `ui.CodeBlock(lang, s)`, `ui.Quote`, `ui.List`, `ui.NumberedList`, `ui.Link`, `ui.Divider()`, `ui.Footer(md)` |
+| A wallet action | `action.SignButton`, `action.Review`, `action.HelpLink`, `Call.Command` |
+| Input | `action.Form{Path, Exec, Fields}` with `action.Input`, `TextArea`, `Select`, `Radio`, `Checkbox` |
+| A custom SVG drawing | `svg.New(w, h)` then `Rect`, `Circle`, `Line`, `Polyline`, `Path`, `Text`, and `.Image(alt)`; colors from `svg.Series` |
+
+`Kind` is one of `ui.Note`, `ui.Info`, `ui.Tip`, `ui.Success`, `ui.Warning`, `ui.Caution`, and sets the color and icon of alerts, badges, marks, records, timeline events and button variants.
+
+## Charts
+
+| I want | Use |
+| --- | --- |
+| Values per label (claims per day) | `chart.Bar(title, []chart.Point{{"Mon", 12}, ...}, o)` |
+| Several series per label | `chart.Bars(title, labels, []chart.Series{...}, o)`, stacked with `o.Stacked` |
+| A ranking or long labels | `chart.HBar(title, points, o)` |
+| A trend over time | `chart.Line(title, labels, series, o)`, filled with `o.Area` |
+| A tiny trend in a cell or stat card | `chart.Sparkline(values, width, height)` |
+| Shares of a whole | `chart.Donut(title, points, o)`, or one bar: `chart.Segments(title, points, o)` (better when space is short) |
+| Activity by two dimensions (weekday by hour) | `chart.Heatmap(title, rows, cols, values, o)` |
+| A GitHub-style year of activity | `chart.Calendar(title, start, values, o)` |
+| A value against a maximum | `chart.Gauge(title, value, max, warn, o)` |
+| A value against a target (votes toward quorum) | `chart.Bullet(title, value, target, max, o)` |
+| Uptime or health over intervals | `chart.Tracker(title, []chart.Tick{{"Dec 9", chart.OK}, ...}, o)` |
+
+`chart.Options{}` is a sensible default. Width defaults to 640 (160 to 1200), Height to 260 (80 to 800). `Format` is `chart.Compact` (default, 1.2k), `chart.Integer`, `chart.Decimal` or `chart.Percent` (0.25 → 25%); `Prefix` and `Suffix` wrap every value (`Suffix: " GNOT"`). `ShowValues`, `HideGrid`, `HideLegend`, `Colors`. Long data is merged into buckets (line charts keep 240 points by default, at most 1,000; bar charts 60, at most 200; set with `MaxPoints`); set `Sum: true` for counts so a bucket adds up, and leave it off for levels such as balances, where the average is honest. Donuts and segments merge beyond eight parts into "Other"; heatmaps draw at most 31 by 60 cells; calendars the last 371 days; trackers the last 90 ticks. Every chart's alt text states what it shows.
+
+## gnoweb rules Bob works around (follow them too)
+
+- **Columns do not nest.** `Stats`, `Cards`, `Grid` and `Board` are column layouts already: put them at the top level, never inside `ui.Columns`.
+- **Images are blocks.** Two images never share a line, which is why `Badges` draws a whole row as one image. Do not try to put two badges side by side yourself.
+- **gnoweb adds an icon after every link to a user (`/u/...`) or another realm**, and after a block image it lands on top of the image. Bob's address chips are therefore not links; link an address only to a page in your own realm, which gets no icon (BRICK links holders to its own `:account?addr=...` route).
+- **Images cannot follow the theme switch.** Use Bob's colors (`svg.Series`, the `Kind`s) in custom drawings; they read on both themes.
+- **On a phone** columns stack and tables squeeze to the screen, breaking words rather than scrolling. Keep tables to about three columns, keep image chips out of cells next to long text, use `ui.Mark` rather than `ui.Status` in tables, and prefer `ui.Records` for anything wide.
+- **The folded line of a details block is plain text**, so `Record.Summary` and `Details` summaries take no links, icons or bold.
+- **No hover, popover, toast, modal or drag and drop.** Turn them into links, folded details, review pages and signed calls (a board moves a card with a call).
+- **Keep stat values short** (`2.4M`) and put the unit in `Stat.Note`.
+- **Only one level-1 heading** per page (`ui.Title`); `ui.Section` and `ui.Heading` at level 2 and deeper appear in gnoweb's table of contents.
+
+## Realm habits that pair with Bob
+
+- **Bound your state.** Every stored byte locks a deposit. Keep capped lists (drop the oldest), counts per day for charts rather than every event, and `avl.Tree` indexes for sorted, paged reads (`IterateByOffset`) instead of sorting everything in `Render`.
+- **Validate once, use twice.** Write a `check(input) string` that returns a message; call it in the function (panic with the message) and on the review page (show it in an alert). Visitors see the error before paying.
+- **Keep `pkgPath` from `init`** (`cur.PkgPath()`) for `Call.Pkg` and `ui.RealmURL`, so the realm works under any namespace without edits.
+- **Guard who may call.** `cur.Previous().IsUser()` to accept only wallets, `ownable` for owner-only functions, and show those powers with `ui.Permissions`.
+
+## Develop, test and deploy
+
+```bash
+git clone https://github.com/gnopulse/bob && cd bob
+scripts/setup-tools.sh   # builds gno v1.8.1 into ~/.cache/bob-tools
+scripts/dev.sh           # local chain + gnoweb at http://127.0.0.1:8888 with every Bob package loaded; edits reload
+scripts/test.sh          # fmt, lint, unit tests, filetests, signing page tests, consistency checks
+```
+
+- Put your realm under `r/bob/<app>/v0` with a `gnomod.toml` (`module = "gno.land/r/bob/<app>/v0"`, `gno = "0.9"`), restart `scripts/dev.sh`, open `http://127.0.0.1:8888/r/bob/<app>/v0`. The fastest start is copying `r/bob/dev/starter/v0`.
+- Test pages with plain Go-style tests that call `Render` for each route and check for key text (see `starter_test.gno`), and `gno test ./r/bob/<app>/v0`.
+- For sign buttons that work locally, serve `web/` (`python3 -m http.server 8090 --bind 127.0.0.1` inside `web/`) and set `Call.Signer` (or your `SetSigner`) to `http://127.0.0.1:8090/sign/`.
+- To deploy on onyx, switch imports to `gno.land/p/nym-bobkit001/...`, set the module path to a namespace you own (a name registered at `r/sys/namereg/v0`, of the form `nym-<5 to 13 letters><3 digits>`, or your address `gno.land/r/g1.../`) and send it with Adena or `gnokey maketx addpkg`. Onyx runs in inert mode: new code waits until one of its package approvers enables it. Code on gno.land is permanent: a path cannot be changed or removed, so version paths (`/v0`, `/v1`).
+
+## Mistakes to avoid
+
+- Putting user input in a markdown argument without `ui.Text` or `ui.UserMarkdown`.
+- Nesting `Stats`, `Cards`, `Grid` or `Board` inside `Columns`.
+- Making `Arg` values anything but strings, or giving them in a different order from the function's parameters.
+- Pointing `Call.Pkg` at a `p/` package (only realms can be called) or calling an unexported function.
+- Using a `gno.land/p/bob/...` import on onyx (it does not exist there) or a `nym-bobkit001` import in a local gnodev started from the repo.
+- Expecting a form to open the wallet. Forms reload your page; the sign button does the signing.
+- Wide tables on phones, long stat values, links in `Record.Summary`.
+- Unbounded slices or maps that grow with every call, and sorting all data inside `Render`.
+- Inventing functions. If it is not in part 2, it does not exist; compose it from what does, or draw it with `svg`.
+
+## Complete example
+
+A tip jar: an overview page with stat cards, a paged table and a chart, and a send page with a form, validation and a reviewed sign button that sends GNOT with the call. This exact file is `r/bob/dev/tipjar/v0/tipjar.gno` in the repo, where it is compiled and tested.
+
+```go
+// Package tipjar is the complete example in llms.txt, a tip jar: anyone
+// can send GNOT with a short note. Kept here so it is compiled and tested.
+package tipjar
+
+import (
+	"chain/runtime/unsafe"
+	"strconv"
+	"strings"
+	"time"
+
+	"gno.land/p/bob/action/v0"
+	"gno.land/p/bob/chart/v0"
+	"gno.land/p/bob/ui/v0"
+)
+
+const (
+	maxTips = 100 // bounded: older tips are dropped
+	maxLen  = 140
+)
+
+type tip struct {
+	from  address
+	ugnot int64
+	msg   string
+	at    int64
+}
+
+var (
+	pkgPath string
+	tips    []tip
+)
+
+func init(cur realm) { pkgPath = cur.PkgPath() }
+
+// Tip records the GNOT sent with the call and a short note.
+func Tip(cur realm, msg string) {
+	if !cur.Previous().IsUser() {
+		panic("tipjar: tip from a wallet")
+	}
+	amt := unsafe.OriginSend().AmountOf("ugnot")
+	msg = strings.TrimSpace(msg)
+	if e := check(amt, msg); e != "" {
+		panic("tipjar: " + e)
+	}
+	tips = append(tips, tip{from: cur.Previous().Address(), ugnot: amt, msg: msg, at: time.Now().Unix()})
+	if len(tips) > maxTips {
+		tips = tips[len(tips)-maxTips:]
+	}
+}
+
+// check is shared by Tip and the review page, so a visitor sees the
+// problem before paying for a transaction that would fail.
+func check(ugnot int64, msg string) string {
+	switch {
+	case ugnot <= 0:
+		return "send at least some GNOT"
+	case len(msg) > maxLen:
+		return "keep the note under " + strconv.Itoa(maxLen) + " characters"
+	}
+	return ""
+}
+
+func Render(path string) string {
+	req := ui.ParseRequest(ui.RealmURL(pkgPath), path)
+	nav := ui.Tabs(req.Path(req.Route),
+		ui.Tab{Label: "Overview", Href: req.Path(""), Icon: "home"},
+		ui.Tab{Label: "Send a tip", Href: req.Path("send"), Icon: "wallet"},
+	)
+	switch req.Route {
+	case "":
+		return ui.Page(nav, overview(req))
+	case "send":
+		return ui.Page(nav, sendPage(req))
+	}
+	return ui.Page(nav, ui.Empty("search", "Page not found", "", ui.Button("Home", req.Path(""))))
+}
+
+func overview(req ui.Request) string {
+	var total int64
+	for _, t := range tips {
+		total += t.ugnot
+	}
+	rows := [][]string{}
+	for i := len(tips) - 1; i >= 0; i-- {
+		t := tips[i]
+		rows = append(rows, []string{ui.Text(ui.ShortAddress(t.from.String())), ui.Amount(t.ugnot, 6) + " GNOT", ui.Text(t.msg)})
+	}
+	pages := (len(rows) + 9) / 10
+	if pages < 1 {
+		pages = 1
+	}
+	page := req.Int("page", 1, 1, pages)
+	from, to := (page-1)*10, page*10
+	if to > len(rows) {
+		to = len(rows)
+	}
+	return ui.Page(
+		ui.Title("Tip jar", "Send GNOT with a note"),
+		ui.Stats(
+			ui.Stat{Label: "Tips", Value: ui.Number(int64(len(tips))), Icon: "heart"},
+			ui.Stat{Label: "Total", Value: ui.Amount(total, 6), Note: "GNOT"},
+		),
+		ui.Section("Recent tips",
+			ui.Table{
+				Columns: []ui.Column{{Title: "From"}, {Title: "Amount", Align: ui.Right}, {Title: "Note"}},
+				Rows:    rows[from:to],
+				Empty:   "No tips yet.",
+			}.String(),
+			ui.Pager(page, pages, func(p int) string { return req.With("page", strconv.Itoa(p)) }),
+		),
+		ui.Section("Sizes", chart.Bar("", sizes(), chart.Options{Height: 160, Format: chart.Integer})),
+	)
+}
+
+func sendPage(req ui.Request) string {
+	msg := strings.TrimSpace(req.Get("msg"))
+	amount := req.Int("gnot", 1, 1, 1000)
+	form := action.Form{Path: "send", Fields: []action.Field{
+		action.Input{Name: "gnot", Label: "GNOT to send", Type: "number", Value: strconv.Itoa(amount), Required: true},
+		action.TextArea{Name: "msg", Label: "Your note", Value: msg, Rows: 2},
+	}}.String()
+	if !req.Has("gnot") {
+		return form
+	}
+	if e := check(int64(amount)*1_000_000, msg); e != "" {
+		return ui.Page(ui.Alert(ui.Warning, "Check your tip", ui.Text(e)+"."), form)
+	}
+	c := action.Call{
+		Pkg:  pkgPath,
+		Func: "Tip",
+		Args: []action.Arg{action.A("msg", msg)},
+		Send: strconv.Itoa(amount*1_000_000) + "ugnot",
+	}
+	return ui.Page(action.Review("Check your tip", c), ui.Details("Change it", form, false))
+}
+
+func sizes() []chart.Point {
+	b := []chart.Point{{"<1", 0}, {"1-10", 0}, {">10", 0}}
+	for _, t := range tips {
+		switch g := t.ugnot / 1_000_000; {
+		case g < 1:
+			b[0].Value++
+		case g <= 10:
+			b[1].Value++
+		default:
+			b[2].Value++
+		}
+	}
+	return b
+}
+```
+
+# Part 2: API reference
+
+Generated from the source with `gno doc -all`. Paths are the repo's `gno.land/p/bob/...`; on onyx-1 use `gno.land/p/nym-bobkit001/...`.
+
+## package ui
+
+```
+package ui // import "gno.land/p/bob/ui/v0"
+
+Package ui is Bob's component library for realm pages.
+
+A realm's Render function returns markdown, and gnoweb turns it into the page.
+Package ui returns that markdown: headers, cards, stat tiles, tables, tabs,
+alerts, badges and more, built on the gno-* tags gnoweb ships (gno-columns,
+gno-frame, gno-button, gno-icon, gno-details, alerts) and on SVG images for
+anything markdown cannot draw.
+
+    func Render(path string) string {
+    	return ui.Page(
+    		ui.Title("Treasury", "Live balances and flows"),
+    		ui.Stats(
+    			ui.Stat{Label: "Balance", Value: "12,400 GNOT", Icon: "wallet"},
+    			ui.Stat{Label: "Members", Value: "38", Delta: "+3", Trend: ui.Up},
+    		),
+    	)
+    }
+
+Safe by default. Every string argument documented as text is escaped, so a
+user's name or message cannot inject markup. Arguments documented as markdown
+(a card body, a table cell) are trusted: build them from other ui components,
+or from user text passed through ui.Text first. Either way, no argument can
+break the structure around it: a table cell cannot open a new column and a card
+body cannot close its card.
+
+Block components end with a blank line, so they concatenate safely; inline
+components (Badge, Icon, Button, Link) return a single line.
+
+CONSTANTS
+
+const (
+	Left Align = iota
+	Center
+	Right
+)
+
+FUNCTIONS
+
+func Address(addr string) string
+    Address shows a gno address as an identicon beside the shortened address,
+    drawn as one image. A string that is not a valid g1 address is shown as
+    plain text.
+
+    The image is not a link: gnoweb puts its own icon after every link to a
+    user or another realm, and after a block image that icon lands on top of the
+    identicon. Link the address yourself next to it if you need to.
+
+func Ago(seconds int64) string
+    Ago describes how long ago something happened, from a number of seconds:
+    "just now", "45s ago", "12m ago", "3h ago", "5d ago", "8mo ago", "2y ago".
+
+func Alert(kind Kind, title, body string) string
+    Alert is a colored callout with an icon, a title and a body. The title is
+    text and the body is markdown.
+
+func Amount(n int64, decimals int) string
+    Amount formats an integer amount of a token with the given decimals:
+    Amount(1234500000, 6) → "1,234.5". Trailing zeros are dropped.
+
+func Badge(label string, kind Kind) string
+    Badge is a small colored pill with a label, drawn as an image: "Live",
+    "Beta", "3 open". The label is text.
+
+func Badges(specs ...BadgeSpec) string
+    Badges draws a row of badges and pills as one image, so they sit side by
+    side. Badges that do not fit in 720 pixels are dropped from the end.
+
+func Board(lanes ...Lane) string
+    Board lays lanes side by side, like a kanban board: Open, In progress, Done.
+    gnoweb stacks the lanes on a phone. Moving a card is up to your realm (a
+    signed call), not drag and drop. At most four lanes.
+
+func Bold(s string) string
+    Bold returns s, escaped, in bold.
+
+func Breadcrumb(crumbs ...Crumb) string
+    Breadcrumb shows where a page sits: Home / Docs / Charts.
+
+func Button(label, href string, variants ...Variant) string
+    Button is a link drawn as a button. The label is text. Variants combine:
+    Button("Delete", href, Variant(Caution), Outline). An href that is not a
+    safe link (see Link) drops the button.
+
+func Buttons(buttons ...string) string
+    Buttons puts buttons on one line, in a paragraph of their own.
+
+func Cards(perRow int, cards ...Card) string
+    Cards lays cards out in a grid of perRow columns.
+
+func Changes(changes ...Change) string
+    Changes shows what a proposal or an upgrade would change, field by field,
+    marked Added, Removed, Changed or Same, so a voter sees the effect before
+    signing. All values are plain text. It is a list so that it fits a narrow
+    card on a phone.
+
+func Code(s string) string
+    Code returns s as inline code. Any backticks in s are handled.
+
+func CodeBlock(lang, s string) string
+    CodeBlock returns s as a fenced code block with syntax highlighting for the
+    given language ("go", "bash", "json", or "" for none).
+
+func Columns(cols ...string) string
+    Columns lays content out side by side. Each argument is one column of
+    markdown. gnoweb stacks the columns on narrow screens.
+
+func Compact(f float64) string
+    Compact formats a number briefly: 950 → "950", 1234 → "1.2k", 5600000 →
+    "5.6M", 7.1e9 → "7.1B", 3e12 → "3T".
+
+func Decimal(f float64, decimals int) string
+    Decimal formats f with at most the given number of decimals, dropping
+    trailing zeros: Decimal(3.14159, 2) → "3.14", Decimal(2.5, 3) → "2.5".
+
+func Details(summary, body string, open bool) string
+    Details is a neutral collapsible block: a clickable summary line that opens
+    to show the body. The summary is text and the body is markdown.
+
+func Divider() string
+    Divider is a horizontal rule.
+
+func Empty(icon, title, text, action string) string
+    Empty is the state shown when a list or page has nothing yet: an icon,
+    a title, a line of text and an optional action (usually a Button).
+
+func FoldedAlert(kind Kind, title, body string) string
+    FoldedAlert is an Alert that starts collapsed; the reader opens it by
+    clicking the title.
+
+func Footer(md string) string
+    Footer is a closing line under a divider, for credits and links. It is
+    markdown.
+
+func Frame(body ...string) string
+    Frame draws a bordered box around markdown. On its own in a column, a frame
+    becomes a card that fills the column, so cards in a row match in height.
+
+func Grid(perRow int, cells ...string) string
+    Grid lays cells out in rows of perRow columns. A short last row is not
+    padded, so its cells grow to fill it. perRow is clamped to 1..6.
+
+func Heading(level int, s string) string
+    Heading is a heading of the given level (2 to 6). gnoweb lists level 2 and
+    deeper headings in the page's table of contents. The text is escaped.
+
+func Hero(title, text string, actions ...string) string
+    Hero is a framed banner for the top of a page: a large title, a line of text
+    and a row of actions (usually Buttons).
+
+func Icon(name string) string
+    Icon is one of gnoweb's built-in icons, by name ("star", "wallet",
+    "check-circle"; the gallery lists all of them). It takes the size and color
+    of the text around it. Unknown names render nothing.
+
+func IconLabel(name, label string) string
+    IconLabel is an Icon that carries meaning on its own, so screen readers
+    announce label for it ("Verified", "Warning").
+
+func Identicon(seed string, size int) string
+    Identicon draws a symmetric 5×5 pattern derived from seed, so the same
+    address always gets the same picture and different ones look different.
+    size is in pixels (clamped to 8..256).
+
+func Italic(s string) string
+    Italic returns s, escaped, in italics.
+
+func KeyValue(pairs ...string) string
+    KeyValue lists labeled values, one per line: "**Label** value". Pass
+    label, value pairs: labels are text, values markdown.
+
+func Leaderboard(entries ...Entry) string
+    Leaderboard is the first page of a ranked table: a medal for the top three,
+    who, and the score over a bar against the leader's. Pass entries best first,
+    at most 100; the largest score is taken as the leader's.
+
+func LeaderboardPage(start int, leader float64, entries ...Entry) string
+    LeaderboardPage is a later page of a leaderboard: ranks start at start,
+    and bars compare against leader, the top score overall, which a later page
+    does not hold. A leader of 0 uses the largest score shown, and the bars then
+    say so.
+
+func Link(label, href string) string
+    Link returns a markdown link with an escaped label. The href is checked:
+    relative paths, https, http and mailto pass; anything else (javascript:,
+    data:, protocol-relative //host) is dropped and only the label remains.
+
+func List(items ...string) string
+    List is a bulleted list. Each item is markdown on one line.
+
+func Mark(k Kind, text string) string
+    Mark is a status written as an icon and words ("✓ signing"). Unlike the
+    Status chip, which is an image and shrinks in a narrow table cell, it reads
+    at any width: use it in tables.
+
+func Markdown(md string) string
+    Markdown is a paragraph of markdown you trust: text built from Bold,
+    Link, Code and the like. It is kept within its block, so an open fence or
+    container tag in it cannot spill into the rest of the page. For plain text
+    use Paragraph; for markdown a user wrote use UserMarkdown.
+
+func Number(n int64) string
+    Number formats n with thousands separators: 1234567 → "1,234,567".
+
+func NumberedList(items ...string) string
+    NumberedList is a numbered list. Each item is markdown on one line.
+
+func Page(blocks ...string) string
+    Page joins blocks into one page. It is plain concatenation with the spacing
+    fixed up, so blocks can come from anywhere.
+
+func Pager(current, total int, link func(page int) string) string
+    Pager links between the pages of a long list: previous and next buttons,
+    and the page numbers around the current one. link returns the URL of a page
+    (pages count from 1). Nothing is shown when there is one page.
+
+func Paragraph(s string) string
+    Paragraph is a paragraph of plain text. Line breaks in s become spaces,
+    and markdown in s is shown as typed.
+
+func Percent(ratio float64, decimals int) string
+    Percent formats a ratio as a percentage: Percent(0.1234, 1) → "12.3%".
+
+func Permissions(perms ...Permission) string
+    Permissions lists who can do what in a realm, so a user can see the powers
+    before trusting it: the owner's rights, what anyone can do, what spenders
+    were approved, and what nobody can do. The Kind sets the icon. It is a list,
+    so it wraps on a phone.
+
+func Pill(label, value string, kind Kind) string
+    Pill is a two-part badge, a gray label beside a colored value:
+    Pill("status", "live", Success).
+
+func Plural(n int64, one, many string) string
+    Plural returns "1 member" or "3 members": the count, then one or many.
+
+func Progress(value, max float64, label string, width float64) string
+    Progress is a horizontal bar filled to value/max, with the percentage and an
+    optional label drawn on it. width is in pixels (0 means 320).
+
+func Quote(s string) string
+    Quote is a block quote of plain text.
+
+func RealmURL(pkgPath string) string
+    RealmURL turns a package path into the URL gnoweb serves it at:
+    "gno.land/r/bob/gallery" → "/r/bob/gallery".
+
+func Records(records ...Record) string
+    Records is a vertical list of records, an alternative to a wide table that
+    reads well on a phone: transactions, proposals, members. A record with
+    Fields or Links folds open to show them; gnoweb can only show plain text on
+    the folded line, so the summary is text.
+
+func Section(title string, body ...string) string
+    Section is a level-2 heading followed by its body. The title is text;
+    the body is markdown.
+
+func ShortAddress(addr string) string
+    ShortAddress shortens a bech32 address for display: g1abcd…wxyz.
+
+func Stats(stats ...Stat) string
+    Stats lays stat cards out three to a row, or four as two by two.
+
+func Status(kind Kind, text string) string
+    Status is a colored dot followed by text, drawn as one image: a compact
+    live/offline marker for tables and lists.
+
+func Steps(steps ...Step) string
+    Steps is a checklist of progress: done steps are checked, the first open
+    step is marked as current, and the rest are open circles.
+
+func Tabs(active string, tabs ...Tab) string
+    Tabs is a row of buttons where the active tab is filled and the others are
+    outlined. active is the Href of the current tab.
+
+func Text(s string) string
+    Text escapes s for inline markdown: on one line, with every character that
+    markdown or gnoweb would act on escaped. Use it for any text a user typed
+    before putting it in a component that takes markdown.
+
+func Timeline(events ...Event) string
+    Timeline lists events, newest first as you pass them, each with an icon for
+    its kind: proposals passing, releases, incidents, milestones.
+
+func Title(title, subtitle string) string
+    Title is the page heading, with an optional subtitle under it. Both are
+    text. The title is the page's only level-1 heading by convention.
+
+func User(addr, name string) string
+    User is Address with a display name in place of the shortened address.
+    The name is text.
+
+func UserMarkdown(s string) string
+    UserMarkdown renders markdown a user wrote (a post, a comment, a bio) so it
+    keeps its paragraphs, emphasis, links and code, but cannot add headings,
+    tables, gno-* tags or anything that would restyle the page around it.
+
+func VoteBar(yes, no, abstain, quorum float64) string
+    VoteBar draws yes, no and abstain as one bar, with the totals and, when
+    quorum is set, a marker where the quorum falls and whether it is met.
+
+
+TYPES
+
+type Align int
+    Align is a table column's alignment.
+
+const (
+	Left Align = iota
+	Center
+	Right
+)
+type BadgeSpec struct {
+	Label string
+	Value string
+	Kind  Kind
+}
+    BadgeSpec describes one badge of a Badges row. Value makes it a two-part
+    pill (Label in gray, Value in color).
+
+func B(label string, kind Kind) BadgeSpec
+    B is shorthand for a BadgeSpec: ui.Badges(ui.B("Live", ui.Success)).
+
+func BP(label, value string, kind Kind) BadgeSpec
+    BP is shorthand for a two-part pill BadgeSpec.
+
+type Card struct {
+	Icon   string // gno-icon name shown before the title
+	Title  string // text
+	Href   string // where the title and the card's button go
+	Action string // text; the button's label, for a card with Href
+	Body   string // markdown
+	Footer string // markdown, after the body
+}
+    Card is a framed box with a title, an optional icon and link, a body and a
+    footer.
+
+    gnoweb cannot make a whole box a link, so a card with Href links its icon
+    and title, and ends with a button to the same place. Action is the button's
+    label ("Open" when empty).
+
+func (c Card) String() string
+    String renders the card.
+
+type Change struct {
+	Field  string // text
+	Before string // text; empty means the field is new
+	After  string // text; empty means the field is removed
+}
+    Change is one line of a Changes list: a setting before and after.
+
+type Column struct {
+	Title string // text
+	Align Align
+	// SortKey makes the header a sort link when the table has a SortLink:
+	// clicking it sorts by this key, and clicking again flips the order.
+	SortKey string
+}
+    Column describes one table column.
+
+type Crumb struct {
+	Label string // text
+	Href  string // empty for the current page
+}
+    Crumb is one step of a breadcrumb trail.
+
+type Entry struct {
+	Addr  string  // g1 address; shown with its identicon and linked to the profile
+	Name  string  // text; shown instead of the short address, or alone without Addr
+	Value string  // text; the score as you want it written ("1,204 BRICK")
+	Score float64 // the number behind Value, for the bar; 0 draws none
+}
+    Entry is one row of a Leaderboard.
+
+type Event struct {
+	Title string // text
+	When  string // text: a date, a block height or "2h ago"
+	Text  string // text, under the title
+	Kind  Kind   // sets the icon: Success, Caution, Warning, Info, Tip or Note
+	Icon  string // optional icon name that replaces the kind's icon
+}
+    Event is one entry of a Timeline.
+
+type Kind string
+    Kind is the tone of an alert, badge or button: gnoweb's six alert kinds.
+
+const (
+	Note    Kind = "note"
+	Info    Kind = "info"
+	Tip     Kind = "tip"
+	Success Kind = "success"
+	Warning Kind = "warning"
+	Caution Kind = "caution"
+)
+type Lane struct {
+	Title string // text
+	Cards []Card
+}
+    Lane is one column of a Board: a title and its cards.
+
+type Permission struct {
+	Who    string // markdown, usually a short link to an account
+	Can    string // text, what they can do ("Change the signing page")
+	Limit  string // markdown, the scope or current value ("up to 50 BRICK")
+	Action string // markdown, a link such as "Revoke"
+	Kind   Kind   // Warning for powers that can hurt users, Success for guarantees
+}
+    Permission is one row of a Permissions panel: who can do what, within what
+    limit, and an optional action to change it.
+
+type Profile struct {
+	Addr    string   // g1 address; drawn as an identicon and shown short
+	Name    string   // text; the display name
+	Role    string   // text, under the name ("Founding member")
+	Facts   []string // label, value pairs (values are markdown)
+	Bio     string   // text
+	Actions []string // usually Buttons
+}
+    Profile is a person or a member: identicon, name, role, a few facts, a short
+    bio and actions, in a card.
+
+func (p Profile) String() string
+    String renders the profile as a card.
+
+type Proposal struct {
+	ID           string // text, e.g. "12"
+	Title        string // text
+	Status       string // text, e.g. "Voting", "Passed"
+	Kind         Kind   // colors the status badge
+	By           string // text, the author, e.g. a short address
+	Ends         string // text, e.g. "in 2 days"
+	Asks         string // text, e.g. "2,500 GNOT"
+	Text         string // text, the description
+	Yes          float64
+	No           float64
+	Abstain      float64
+	Quorum       float64  // votes needed for the result to count; 0 hides it
+	Actions      []string // usually vote Buttons
+	Details      string   // markdown folded under the card, e.g. Changes(...)
+	DetailsTitle string   // text, the fold's title; default "What it changes"
+}
+    Proposal is a governance proposal in one card: status, deadline and ask,
+    a description, the vote split against quorum, and actions.
+
+func (p Proposal) String() string
+    String renders the proposal as a card.
+
+type Record struct {
+	Summary string   // text, the line that says what happened ("alice sent 12 BRICK to bob")
+	Kind    Kind     // sets the status icon, as in Timeline
+	When    string   // text, after the summary ("2h ago", "block 1,204")
+	Fields  []string // label, value pairs shown when unfolded; values are markdown
+	Links   string   // markdown under the fields, e.g. Buttons or links
+}
+    Record is one entry of a Records list: a transaction, a proposal, a member.
+    Its summary line is always shown; Fields and Links fold out under it.
+
+type Request struct {
+	Base  string // the realm's URL, e.g. "/r/bob/gallery"
+	Route string
+	Query url.Values
+}
+    Request is what a realm's Render receives, split into the route and the
+    query: Render("tokens/BOB?page=2&sort=holders") has Route "tokens/BOB" and
+    Query page=2, sort=holders. Forms rendered with action.Form submit back to
+    the realm this way.
+
+func ParseRequest(base, path string) Request
+    ParseRequest splits a Render path. base is the realm's URL path (use
+    RealmURL with the realm's package path), used to build links back to it.
+
+func (r Request) Bool(key string) bool
+    Bool reports whether a query value is set to a true-ish value: "1", "true", "yes" or "on" (what a checked checkbox sends).
+
+func (r Request) Get(key string) string
+    Get returns a query value, or "" if it is absent.
+
+func (r Request) Has(key string) bool
+    Has reports whether the query has the key.
+
+func (r Request) Int(key string, def, min, max int) int
+    Int returns a query value as an integer within [min, max], or def when it is absent or not a number.
+
+func (r Request) Path(route string, kv ...string) string
+    Path returns the URL of a route in this realm, with an optional query given as key, value pairs: r.Path("tokens", "page", "2") → "/r/bob/gallery:tokens?page=2".
+
+func (r Request) With(kv ...string) string
+    With returns the URL of the current route with some query values replaced and the rest kept: on page 2 sorted by name, r.With("page", "3") keeps the sort. An empty value removes the key.
+
+type Stat struct {
+	Label string // text
+	Value string // text, shown large
+	Icon  string // optional gno-icon name before the label
+	Delta string // text, e.g. "+12%"
+	Trend Trend  // picks the arrow shown before Delta
+	Note  string // text after Delta, e.g. "vs last week"
+	Href  string // optional link on the label
+}
+    Stat is a headline number in a card: a label, the value, and an optional
+    change ("+12%") with its direction and a note ("this week").
+
+func (s Stat) String() string
+    String renders the stat as a card.
+
+type Step struct {
+	Title string // text
+	Text  string // text, after the title
+	Done  bool
+}
+    Step is one item of a Steps list.
+
+type Tab struct {
+	Label string // text
+	Href  string
+	Icon  string // optional gno-icon name
+}
+    Tab is one entry of a tab bar.
+
+type Table struct {
+	Columns []Column
+	Rows    [][]string
+	// Empty is shown, in place of the table, when there are no rows.
+	Empty string // text
+	// Sorting. SortBy is the active key, Desc its order; SortLink returns
+	// the URL that sorts by key in the given order.
+	SortBy   string
+	Desc     bool
+	SortLink func(key string, desc bool) string
+}
+    Table is a data table. Cells are markdown: build them from components,
+    or pass user text through Text first. Whatever a cell holds, it stays in its
+    cell: line breaks become spaces and pipes are escaped.
+
+func (t Table) String() string
+    String renders the table.
+
+type Trend int
+    Trend is the direction of a stat's change.
+
+const (
+	Flat Trend = 0
+	Up   Trend = 1
+	Down Trend = -1
+)
+type Variant string
+    Variant styles a button: Outline, or one of the alert kinds for color.
+
+const Outline Variant = "outline"
+    Outline draws a button as an outline instead of a filled block.
+
+```
+
+## package chart
+
+```
+package chart // import "gno.land/p/bob/chart/v0"
+
+Package chart draws charts for realm pages: bar, horizontal bar, line, area,
+sparkline and donut charts, rendered on chain as SVG images that gnoweb shows
+inline.
+
+    chart.Bar("Claims per day", []chart.Point{{"Mon", 12}, {"Tue", 30}}, chart.Options{})
+
+Charts read on both of gnoweb's themes (see package svg for the colors),
+carry an alt text that says what they show, and stay within a fixed size
+budget however much data they get: long series are averaged into fewer points,
+and extra donut slices are merged into "Other".
+
+CONSTANTS
+
+const (
+	// Compact writes 1.2k, 3.4M (the default).
+	Compact Format = iota
+	// Integer writes whole numbers with separators: 1,234,567.
+	Integer
+	// Decimal writes up to two decimals: 3.14.
+	Decimal
+	// Percent writes values as percentages of 1: 0.25 → 25%.
+	Percent
+)
+const (
+	Unknown State = iota // no data for the interval
+	OK
+	Degraded
+	Down
+)
+
+FUNCTIONS
+
+func Bar(title string, points []Point, o Options) string
+    Bar draws a vertical bar chart of labeled values.
+
+func Bars(title string, labels []string, series []Series, o Options) string
+    Bars draws a bar chart of several series over the same labels, grouped side
+    by side, or stacked when o.Stacked is set.
+
+func Bullet(title string, value, target, max float64, o Options) string
+    Bullet draws a value against a target on a scale from 0 to max: votes toward
+    quorum, months of runway against a goal, capacity against a limit. The bar
+    is the value, the tick is the target, and the text says whether the target
+    is reached. A max of 0 uses the larger of value and target, plus room.
+
+func Calendar(title string, start time.Time, values []float64, o Options) string
+    Calendar draws a year-style activity grid: one square per day, a column per
+    week, Monday at the top. start is the date of values[0]; at most the last
+    371 days (53 weeks) are drawn.
+
+func Donut(title string, points []Point, o Options) string
+    Donut draws shares of a whole as a ring with a legend, the total in the
+    middle. Slices are drawn largest first; beyond eight, the smallest are
+    merged into "Other". Negative and zero values are left out.
+
+func Gauge(title string, value, max, warn float64, o Options) string
+    Gauge draws a half ring filled to value/max, with the value in the middle:
+    quorum reached, capacity used, a health score. Below warn (a ratio from 0 to
+    1, 0 to turn it off) the ring is orange.
+
+func HBar(title string, points []Point, o Options) string
+    HBar draws a horizontal bar chart, sorted as given, with labels on the
+    left and values at the end of each bar: good for rankings and long labels.
+    The height grows with the number of bars unless o.Height is set.
+
+func Heatmap(title string, rows, cols []string, values [][]float64, o Options) string
+    Heatmap shades a grid of values: rows by cols cells, darker for larger
+    values. Good for activity by weekday and hour, or volume by pool and day.
+    values[r][c] is the cell of row r and column c; missing cells are empty.
+    At most 31 rows and 60 columns are drawn.
+
+func Line(title string, labels []string, series []Series, o Options) string
+    Line draws one or more series as lines over shared labels (dates, blocks,
+    rounds). Set o.Area to fill under the lines.
+
+func Segments(title string, points []Point, o Options) string
+    Segments draws one whole split into parts as a single bar, with each part's
+    value and share in a legend: a treasury by category, a vote by choice,
+    a supply by holder. It suits a single whole better than a donut when space
+    is short. Up to eight parts; beyond that the smallest merge into "Other".
+
+func Sparkline(values []float64, width, height float64) string
+    Sparkline is a small line with no axes or labels, for a table cell or a stat
+    card: it shows the shape of a trend. width and height default to 120×28.
+
+func Tracker(title string, ticks []Tick, o Options) string
+    Tracker draws a row of intervals colored by health, like an uptime strip:
+    validators signing, an oracle updating, a scheduled job running. Oldest
+    first; at most the last 90 are drawn. Counts are written under the strip,
+    so the colors are never the only signal.
+
+
+TYPES
+
+type Format int
+    Format says how values are written on axes, labels and in the alt text.
+
+const (
+	// Compact writes 1.2k, 3.4M (the default).
+	Compact Format = iota
+	// Integer writes whole numbers with separators: 1,234,567.
+	Integer
+	// Decimal writes up to two decimals: 3.14.
+	Decimal
+	// Percent writes values as percentages of 1: 0.25 → 25%.
+	Percent
+)
+type Options struct {
+	Width  float64 // pixels; default 640, clamped to 160..1200
+	Height float64 // pixels; default 260, clamped to 80..800
+
+	Format Format // how values are written; default Compact
+	Prefix string // before every value, e.g. "$"
+	Suffix string // after every value, e.g. " GNOT"
+
+	ShowValues bool // write each bar's value on it
+	HideGrid   bool // no horizontal grid lines
+	HideLegend bool // no legend, even with several series
+
+	// Stacked stacks the series of a multi-series bar chart instead of
+	// grouping them.
+	Stacked bool
+	// Area fills the space under each line of a line chart.
+	Area   bool
+	Colors []string // series colors, in order; defaults to the palette
+
+	// MaxPoints caps the points of a line chart (default 240, at most
+	// 1000) and the bars of a bar chart (default 60, at most 200). Longer
+	// data is merged into buckets, and the alt text says so.
+	MaxPoints int
+	// Sum merges a bucket by adding its values instead of averaging them.
+	// Use it for counts (claims per day), where a bucket of seven days
+	// should show the week's total; leave it off for levels (holders,
+	// price), where the average is the honest value.
+	Sum bool
+}
+    Options tune a chart. The zero value is a sensible default.
+
+type Point struct {
+	Label string
+	Value float64
+}
+    Point is one labeled value.
+
+type Series struct {
+	Name   string
+	Values []float64
+	Color  string // optional; defaults to the palette
+}
+    Series is one named line or set of bars.
+
+type State int
+    State is the health of one interval in a Tracker.
+
+const (
+	Unknown State = iota // no data for the interval
+	OK
+	Degraded
+	Down
+)
+type Tick struct {
+	Label string
+	State State
+}
+    Tick is one interval of a Tracker: a label ("Dec 9", "epoch 412") and its
+    state.
+
+```
+
+## package action
+
+```
+package action // import "gno.land/p/bob/action/v0"
+
+Package action turns realm function calls into things a visitor can click:
+a button that opens the Bob signing page with the call filled in, a link to
+gnoweb's own function page, a gnokey command, and the forms that collect a
+call's arguments.
+
+gno.land pages cannot talk to a wallet themselves. A sign button links to a
+small static page that shows the visitor exactly what will be signed and hands
+it to Adena; nothing is sent until the visitor confirms there.
+
+    c := action.Call{Pkg: "gno.land/r/bob/bricks/v0", Func: "Claim"}
+    out += action.SignButton("Claim 100 BRICK", c)
+
+CONSTANTS
+
+const DefaultGas = 30_000_000
+    DefaultGas is the gas wanted when a Call does not set one: enough for a
+    typical realm call, including loading a realm with several imports (about 6M
+    on its own). Gas is paid in full whether used or not, so a realm that knows
+    its calls are cheaper or dearer should set Gas.
+
+const DefaultSigner = "https://sign.gnopulse.xyz/"
+    DefaultSigner is the signing page calls are sent to unless a Call names
+    another. It is a static page with no server: the call travels in the link
+    and the visitor's wallet signs it.
+
+
+VARIABLES
+
+var (
+	ErrPkg   = errors.New("action: package path must be a gno.land/r/ realm path")
+	ErrFunc  = errors.New("action: function must be an exported Go identifier")
+	ErrArgs  = errors.New("action: too many arguments or an argument too long")
+	ErrSend  = errors.New("action: send must be coins like 1000ugnot")
+	ErrGas   = errors.New("action: gas must be between 1 and 1,000,000,000")
+	ErrChain = errors.New("action: unknown chain")
+)
+
+FUNCTIONS
+
+func HelpLink(label string, c Call) string
+    HelpLink is a text link to gnoweb's function page for the call.
+
+func Review(title string, c Call) string
+    Review shows a call before it is signed: the network, realm, function, each
+    argument and any coins sent, then the sign button, with the gnokey command
+    folded underneath. Use it on the page a form leads to, so the visitor checks
+    the call in the realm's own page first.
+
+func SignButton(label string, c Call, variants ...ui.Variant) string
+    SignButton is a button that opens the signing page for the call. An invalid
+    call shows a warning in its place, so a mistake is visible on the page
+    instead of producing a link that cannot work.
+
+func ValidSigner(u string) bool
+    ValidSigner reports whether u can be a signing page: an https URL, or http
+    on this machine (127.0.0.1 or localhost) for local testing, with no query or
+    fragment.
+
+func LookupNetwork(chainID string) (Network, bool)
+    LookupNetwork returns the network with the given chain ID.
+
+func Networks() []Network
+    Networks returns the known networks.
+
+
+TYPES
+
+type Arg struct {
+	Name  string
+	Value string
+}
+    Arg is one argument of a call. Name is the function's parameter name;
+    it labels the value on the signing page and prefills gnoweb's function page.
+
+func A(name, value string) Arg
+    A is shorthand for an Arg.
+
+type Call struct {
+	Pkg   string // realm path, e.g. "gno.land/r/bob/bricks/v0"
+	Func  string // exported function name
+	Args  []Arg  // in the function's parameter order
+	Send  string // coins sent with the call, e.g. "1000000ugnot"; optional
+	Gas   int64  // gas wanted; DefaultGas when 0
+	Chain string // chain ID; the current chain when empty
+
+	Signer string // signing page URL; DefaultSigner when empty
+}
+    Call describes one realm function call.
+
+func (c Call) Command(key string) string
+    Command is the gnokey command that makes the call from a terminal, for the key or address named by key.
+
+func (c Call) HelpURL() string
+    HelpURL is the link to gnoweb's page for the function, with the arguments prefilled: visitors can run the call there with gnokey. It links within the current site.
+
+func (c Call) SignURL() string
+    SignURL is the link to the signing page with this call filled in, or "" when the call is not valid.
+
+func (c Call) Validate() error
+    Validate reports why a call could not be signed, or nil.
+
+type Checkbox struct {
+	Name, Value, Label, Description string
+	Checked                         bool
+}
+    Checkbox is one box; a checked box submits Name=Value. With no Value it
+    submits its Label.
+
+type Field interface {
+    // Has unexported methods.
+}
+
+type Form struct {
+	Path   string  // render path the form submits to, e.g. "send"; optional
+	Exec   string  // exported function name; optional
+	Fields []Field // in display order
+}
+    Form builds a gnoweb form. Without Exec, submitting it reloads the realm's
+    page with the fields in the query (read them with ui.Request): that is how a
+    page takes input, for filters, searches or the arguments of a call to review
+    and sign. With Exec, gnoweb shows the gnokey command for that function
+    instead, filled in as the visitor types.
+
+func (f Form) String() string
+    String renders the form. Fields without a usable name, and repeats of a name already used, are left out (gnoweb would reject them), as is a form with nothing left to fill in.
+
+type Input struct {
+	Name, Label, Type, Value, Description string
+	Required, Readonly                    bool
+}
+    Input is a one-line field. Label is shown above it and inside it while
+    empty. Type is text (default), number, email, tel or password.
+
+type Network struct {
+	ChainID string
+	Name    string
+	Web     string // gnoweb origin, no trailing slash
+	RPC     string // RPC endpoint for gnokey -remote
+}
+    Network is a chain Bob knows how to reach: its gnoweb site, for links back
+    to realm pages, and its RPC endpoint, for gnokey commands.
+
+type Radio struct {
+	Name, Description string
+	Options           []string
+	Selected          string
+	Required          bool
+}
+    Radio is a group of choices of which one is submitted.
+
+type Select struct {
+	Name, Description string
+	Options           []string
+	Selected          string
+	Required          bool
+}
+    Select is a dropdown. gnoweb labels it with its name, title-cased, and shows
+    each option's value.
+
+type TextArea struct {
+	Name, Label, Value, Description string
+	Rows                            int
+	Required, Readonly              bool
+}
+    TextArea is a multi-line field of 2 to 10 rows (default 4).
+
+```
+
+## package svg
+
+```
+package svg // import "gno.land/p/bob/svg/v0"
+
+Package svg builds small SVG documents and turns them into markdown images that
+gnoweb renders inline.
+
+gnoweb accepts data:image/svg+xml image sources and nothing else as a data URI,
+so every chart, badge and identicon in Bob is drawn here and embedded as base64.
+An SVG inside an <img> cannot read the page's CSS, so it cannot follow gnoweb's
+light/dark toggle: every color in this package is chosen to stay readable on
+both the light (#FFFFFF) and the dark (#151515) page.
+
+CONSTANTS
+
+const (
+	Teal   = "#2F8F7A"
+	Blue   = "#3B82C4"
+	Orange = "#D9773A"
+	Purple = "#8B5CF6"
+	Pink   = "#D4537E"
+	Green  = "#5BA05B"
+	Slate  = "#6E7C8C"
+	Red    = "#D2553D"
+
+	// Ink is the text color for labels and axes: the mid gray that gives the
+	// most contrast it can on both pages at once (about 4.2:1 on each).
+	Ink = "#7C7C7C"
+	// Grid is the color of grid lines, drawn at reduced opacity.
+	Grid = "#7C7C7C"
+)
+    Colors that read on both gnoweb themes. Each series color keeps at least
+    3:1 contrast against the light page (#FFFFFF) and the dark page (#151515),
+    the WCAG minimum for graphics; scripts/check_palette.py enforces it.
+
+const (
+	BadgeNeutral = "#545454"
+	BadgeSuccess = "#226C57"
+	BadgeInfo    = "#2B6AA6"
+	BadgeWarning = "#8A6508"
+	BadgeCaution = "#B23F2A"
+	BadgeTip     = "#6B3FD1"
+	BadgeText    = "#FFFFFF"
+)
+    Badge fills are darker, so white text on them keeps at least 4.5:1,
+    the WCAG minimum for small text. The fill itself is read against the page,
+    not the text, so it can be dark on the dark theme too.
+
+const FontFamily = "Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    FontFamily is the font stack used for all text. An SVG in an <img> cannot
+    load gnoweb's web font, so it falls back to the system UI font.
+
+
+VARIABLES
+
+var Series = []string{Teal, Blue, Orange, Purple, Pink, Green, Slate, Red}
+    Series is the default order of series colors.
+
+
+FUNCTIONS
+
+func AltText(s string) string
+    AltText makes a string safe as markdown image alt text: one line, with the
+    characters that would end or nest the label escaped.
+
+func Attr(s string) string
+    Attr escapes an attribute value.
+
+func Color(i int) string
+    Color returns the i-th series color, cycling when there are more series than
+    colors.
+
+func Esc(s string) string
+    Esc escapes text for SVG content and drops control characters, which are not
+    allowed in XML and would make the browser reject the whole image.
+
+func N(f float64) string
+    N formats a coordinate with at most two decimals and no trailing zeros.
+
+func TextWidth(s string, size float64) float64
+    TextWidth estimates the rendered width of s in the system UI font at the
+    given size. SVG text cannot be measured on chain, so widths come from a
+    table measured in a browser (the system UI font at weight 700, the widest
+    Bob uses) plus a 5% margin for other platforms' fonts. The estimate errs
+    wide, so text never clips.
+
+func Truncate(s string, size, max float64) string
+    Truncate shortens s to fit within max pixels at the given size, ending it
+    with an ellipsis when it had to cut.
+
+
+TYPES
+
+type Anchor string
+    Anchor is a text-anchor value.
+
+const (
+	Start  Anchor = "start"
+	Middle Anchor = "middle"
+	End    Anchor = "end"
+)
+type Doc struct {
+    // Has unexported fields.
+}
+
+func New(w, h float64) *Doc
+    New starts a document of the given size in pixels.
+
+func (d *Doc) Circle(cx, cy, r float64, fill string, attrs ...string) *Doc
+    Circle draws a circle.
+
+func (d *Doc) DataURI() string
+    DataURI returns the document as a base64 data URI.
+
+func (d *Doc) Height() float64
+    Height returns the document height.
+
+func (d *Doc) Image(alt string) string
+    Image returns the document as a markdown image with the given alt text. The alt text is what screen readers announce and what shows if the image does not load, so it should say what the picture says.
+
+func (d *Doc) Line(x1, y1, x2, y2 float64, stroke string, width float64, attrs ...string) *Doc
+    Line draws a straight line.
+
+func (d *Doc) Path(path, fill string, attrs ...string) *Doc
+    Path draws a path from its d attribute.
+
+func (d *Doc) Polyline(xs, ys []float64, stroke string, width float64, attrs ...string) *Doc
+    Polyline draws an open line through the points.
+
+func (d *Doc) Raw(s string) *Doc
+    Raw appends markup as is. Callers must escape any text they put in it.
+
+func (d *Doc) Rect(x, y, w, h, rx float64, fill string, attrs ...string) *Doc
+    Rect draws a rectangle with corner radius rx.
+
+func (d *Doc) String() string
+    String returns the complete SVG document.
+
+func (d *Doc) Text(x, y float64, s string, size float64, anchor Anchor, fill string, weight int, attrs ...string) *Doc
+    Text draws escaped text. weight is a CSS font weight (400, 600, 700).
+
+func (d *Doc) Title(s string) *Doc
+    Title sets the document's <title>, which browsers show as a tooltip.
+
+func (d *Doc) Width() float64
+    Width returns the document width.
+
+```
