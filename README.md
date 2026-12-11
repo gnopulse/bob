@@ -7,6 +7,7 @@ Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat ca
 * [Gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0): every component next to its code, example pages, icons and a playground
 * [BRICK](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v0): the demo app, a free test token whose whole page is built with Bob
 * [Signing page](https://sign.gnopulse.xyz/): the static page Bob's sign buttons open
+* [Demo video](https://youtu.be/JWngDjnfSFw): a three minute walkthrough
 
 On chain the packages live under the `nym-bobkit001` namespace; this repo uses `bob` so it runs on a local gnodev as is.
 
@@ -24,6 +25,56 @@ func Render(path string) string {
 	)
 }
 ```
+
+## Use Bob in your realm
+
+Bob's packages are already on onyx-1, so you only deploy your own realm. Every component, with its code, is in the [gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0); use the playground there to try values before you write them.
+
+**1. Import the packages.** The path depends on where your realm runs:
+
+| Where | Import |
+| --- | --- |
+| onyx-1 | `gno.land/p/nym-bobkit001/ui/v0` (and `chart/v0`, `action/v0`) |
+| A local gnodev started from this repo | `gno.land/p/bob/ui/v0` (and `chart/v0`, `action/v0`) |
+
+**2. Draw your page.** `Render` returns what Bob's functions return; each one is markdown, so you can mix them with your own text. See the snippet above.
+
+**3. Add a sign button.** A button opens Bob's signing page, which checks the call against the chain and hands it to Adena. Nothing else is needed: calls go to `https://sign.gnopulse.xyz/` unless you set `Signer`.
+
+```go
+var pkgPath string
+
+func init(cur realm) { pkgPath = cur.PkgPath() }
+
+func Claim(cur realm, amount int) { /* ... */ }
+
+func Render(path string) string {
+	claim := action.Call{Pkg: pkgPath, Func: "Claim", Args: []action.Arg{action.A("amount", "100")}}
+	return ui.Page(
+		ui.Title("Faucet", "Free test tokens"),
+		action.SignButton("Claim 100", claim),
+	)
+}
+```
+
+`Args` go in the function's parameter order, named as in its signature. For anything the visitor types, show the call back first with `action.Review` on the page a form leads to; the starter does this.
+
+**4. Start from the starter.** [`r/bob/dev/starter/v0`](r/bob/dev/starter/v0/starter.gno) is a complete small realm: a guestbook with stat cards, a chart, a searchable paged list, a form with validation and a reviewed sign button.
+
+![The starter realm](docs/starter.png)
+
+To build on it, copy the folder to `r/bob/<yourapp>/v0`, rename the module in its `gnomod.toml` and the package, run `scripts/dev.sh` and open `http://127.0.0.1:8888/r/bob/<yourapp>/v0`. Edits reload on save.
+
+**5. Deploy it.** Switch the imports to the onyx paths, set the module to a path you own (a registered name, or your address as `gno.land/r/g1.../`), then send it with Adena or gnokey:
+
+```bash
+sed -i '' 's#gno.land/p/bob/#gno.land/p/nym-bobkit001/#g' *.gno   # on Linux: sed -i
+gnokey maketx addpkg -pkgdir . -pkgpath gno.land/r/<you>/<yourapp>/v0 \
+  -gas-fee 400000ugnot -gas-wanted 200000000 \
+  -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land -broadcast <key>
+```
+
+Onyx holds new code until one of its package approvers enables it; [docs/deploy.md](docs/deploy.md) covers namespaces, inert mode and costs.
 
 ## What is in the repo
 
