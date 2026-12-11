@@ -7,7 +7,6 @@ Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat ca
 * [Gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0): every component next to its code, example pages, icons and a playground
 * [BRICK](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v0): the demo app, a free test token whose whole page is built with Bob
 * [Signing page](https://sign.gnopulse.xyz/): the static page Bob's sign buttons open
-* [Demo video](https://youtu.be/JWngDjnfSFw): a three minute walkthrough
 
 On chain the packages live under the `nym-bobkit001` namespace; this repo uses `bob` so it runs on a local gnodev as is.
 
