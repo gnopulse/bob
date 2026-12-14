@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check that the signing page and p/bob/action/v0 list the same networks."""
+"""Check that the signing page and p/bob/action/v1 list the same networks."""
 import pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
-gno = (root / "p/bob/action/v0/chains.gno").read_text()
+gno = (root / "p/bob/action/v1/chains.gno").read_text()
 js = (root / "web/sign/core.js").read_text()
 
 g = set(re.findall(r'ChainID: "([^"]+)", Name: "([^"]+)", Web: "([^"]+)", RPC: "([^"]+)"', gno))

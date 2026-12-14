@@ -1,19 +1,20 @@
 # Bob
 
-Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and buttons that open a wallet, all drawn by your realm's `Render` and shown by gnoweb. Realm pages need no frontend of their own; the only hosted piece is a small static signing page for wallet calls.
+Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and sign buttons that open the Adena wallet, all drawn by your realm's `Render` and shown by gnoweb. Realm pages need no frontend, server or JavaScript of their own.
 
 ## Live on onyx-1
 
-* [Gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0): every component next to its code, example pages, icons and a playground
-* [BRICK](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v0): the demo app, a free test token whose whole page is built with Bob
-* [Signing page](https://sign.gnopulse.xyz/): the static page Bob's sign buttons open
+* [Gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1): every component next to its code, example pages, icons and a playground
+* [BRICK](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1): the demo app, a free test token whose whole page is built with Bob
+
+v1 is current. The v0 packages and realms stay on chain, since code there is permanent, but new realms should import v1.
 
 On chain the packages live under the `nym-bobkit001` namespace; this repo uses `bob` so it runs on a local gnodev as is.
 
 ```go
 import (
 	"gno.land/p/nym-bobkit001/chart/v0"
-	"gno.land/p/nym-bobkit001/ui/v0"
+	"gno.land/p/nym-bobkit001/ui/v1"
 )
 
 func Render(path string) string {
@@ -27,18 +28,20 @@ func Render(path string) string {
 
 ## Use Bob in your realm
 
-Bob's packages are already on onyx-1, so you only deploy your own realm. Every component, with its code, is in the [gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v0); use the playground there to try values before you write them.
+Bob's packages are already on onyx-1, so you only deploy your own realm. Every component, with its code, is in the [gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1); use the playground there to try values before you write them.
 
 **1. Import the packages.** The path depends on where your realm runs:
 
 | Where | Import |
 | --- | --- |
-| onyx-1 | `gno.land/p/nym-bobkit001/ui/v0` (and `chart/v0`, `action/v0`) |
-| A local gnodev started from this repo | `gno.land/p/bob/ui/v0` (and `chart/v0`, `action/v0`) |
+| onyx-1 | `gno.land/p/nym-bobkit001/ui/v1`, `action/v1` and `chart/v0` |
+| A local gnodev started from this repo | `gno.land/p/bob/ui/v1`, `action/v1` and `chart/v0` |
+
+`chart` and `svg` had no changes, so they stay at v0.
 
 **2. Draw your page.** `Render` returns what Bob's functions return; each one is markdown, so you can mix them with your own text. See the snippet above.
 
-**3. Add a sign button.** A button opens Bob's signing page, which checks the call against the chain and hands it to Adena. Nothing else is needed: calls go to `https://sign.gnopulse.xyz/` unless you set `Signer`.
+**3. Add a sign button.** The button opens the call in Adena, right on your page; the visitor checks it there and approves. Nothing else is needed: no server, no script, no setup.
 
 ```go
 var pkgPath string
@@ -58,7 +61,7 @@ func Render(path string) string {
 
 `Args` go in the function's parameter order, named as in its signature. For anything the visitor types, show the call back first with `action.Review` on the page a form leads to; the starter does this.
 
-**4. Start from the starter.** [`r/bob/dev/starter/v0`](r/bob/dev/starter/v0/starter.gno) is a complete small realm: a guestbook with stat cards, a chart, a searchable paged list, a form with validation and a reviewed sign button.
+**4. Start from the starter.** [`r/bob/dev/starter/v0`](r/bob/dev/starter/v0/starter.gno), built on v1, is a complete small realm: a guestbook with stat cards, a chart, a searchable paged list, a form with validation and a reviewed sign button.
 
 ![The starter realm](docs/starter.png)
 
@@ -81,13 +84,13 @@ Using an AI assistant? Point it at [`llms.txt`](llms.txt): it holds the guide, t
 
 | Part | Path | What it is |
 | --- | --- | --- |
-| UI components | `p/bob/ui/v0` | Layout, data (stat cards, sortable tables, leaderboards, timelines, record lists), app pieces (proposal cards with a vote bar, change lists, profiles, boards, permission panels), feedback, navigation, text and identity components. Every function returns markdown. |
+| UI components | `p/bob/ui/v1` | Layout, data (stat cards, sortable tables, leaderboards, timelines, record lists), app pieces (proposal cards with a vote bar, change lists, profiles, boards, permission panels), feedback, navigation, text and identity components. Every function returns markdown. |
 | Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar, gauge, uptime tracker, segment bar and bullet charts, drawn on chain as SVG. |
-| Actions | `p/bob/action/v0` | Sign buttons, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
+| Actions | `p/bob/action/v1` | Sign buttons that open Adena, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
 | SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
-| Gallery | `r/bob/gallery/v0` | The documentation: every component live next to its code, five whole example pages (a token dashboard, a DAO, a bounty board, a network status page, and a live page reading the chain's real GovDAO and validator set), an icon browser, and a playground. |
-| Demo app | `r/bob/bricks/v0` | BRICK, a free test token with a faucet, transfers and spender approvals, whose whole page is built with Bob. |
-| Signing page | `web/sign/` | A static page that checks a call against the chain and hands it to Adena. |
+| Gallery | `r/bob/gallery/v1` | The documentation: every component live next to its code, five whole example pages (a token dashboard, a DAO, a bounty board, a network status page, and a live page reading the chain's real GovDAO and validator set), an icon browser, and a playground. |
+| Demo app | `r/bob/bricks/v1` | BRICK, a free test token with a faucet, transfers and spender approvals, whose whole page is built with Bob. It has no owner. |
+| Signing page | `web/sign/` | An optional static page that checks a call against the chain and hands it to Adena, for links shared outside gnoweb. v0 buttons use it. |
 | Deploy page | `web/deploy/` | A local page that registers a namespace and sends the packages with Adena. |
 | Starter | `r/bob/dev/starter/v0` | A complete small realm to copy: a guestbook with stats, a chart, a searchable table, a form, validation and a sign button. Not deployed. |
 | Tip jar | `r/bob/dev/tipjar/v0` | The complete example in `llms.txt`: GNOT sent with a call, a paged table, a chart and a reviewed sign button. Not deployed. |
@@ -95,20 +98,24 @@ Using an AI assistant? Point it at [`llms.txt`](llms.txt): it holds the guide, t
 
 ## How signing works
 
-gnoweb pages cannot talk to a wallet. A Bob sign button is a link to the signing page with the call in its query string:
+A Bob sign button is a link to the function's `$help` page on the same site, with the call filled in:
 
-1. The page reads the link and refuses anything it does not fully understand: an unknown chain, an unknown parameter, a path that is not a realm, a function that is not exported.
-2. It asks the chain (`vm/qfuncs`) whether the function exists, and shows its real parameter names and types next to the values. A value that cannot parse as its type gets a warning.
-3. It reads the chain's gas price and shows the fee, and that a storage deposit may apply.
-4. Only when the visitor presses Connect and then Sign does it call Adena. Nothing is ever sent on page load.
+```
+/r/you/app/v1$help&func=Transfer&to=g1...&amount=2500000&.send=1000000ugnot
+```
 
-The page only signs for the chains in its built-in table (gnoland-1, onyx-1 and a local gnodev), so a link cannot point a wallet at an RPC endpoint of its choosing. A chain can list spare RPC nodes in that table: the page reads from the main node while it is current and switches to a spare when it is down or behind (onyx-1 has one). Your wallet still broadcasts through its own node. The page refuses to run inside a frame and loads nothing from other sites.
+Adena's Gno Connect watches gno.land pages. When a visitor clicks such a link, Adena stops the navigation and opens the call for the visitor to check and approve, so they stay on your page. It does the same for a gnoweb form with `Exec`, and for a `$help` link opened directly, such as one shared in a chat.
 
-Realms built with Bob keep the signing page address in a variable their owner can change with `SetSigner`, so the page can move hosts without a redeploy.
+* Adena acts only on the gnoweb sites it knows: gno.land and onyx, whose network it reads from the page, and a local gnodev while Adena itself is set to that local network.
+* Without Adena, the link opens gnoweb's function page, which shows the call and the gnokey command to run it.
+* Adena estimates the gas itself. `Call.Gas` is used for the gnokey command and the signing page.
+* Values are percent-encoded with spaces as `%20`, which Adena and gnoweb both read back exactly. Coins sent go in `.send`, a deposit cap in `.max_deposit`.
+
+A call can instead go to a signing page with `Signer: action.HostedSigner` (or your own page's URL). That page, in `web/sign/`, checks the function against the chain, shows its real parameter types, the fee and a deposit warning, and only then calls Adena. Use it for links that must work outside gnoweb. It signs only for the chains in its built-in table, refuses to run in a frame and loads nothing from other sites.
 
 ## Safe by default
 
-* Arguments named `label`, `title` or `text` are plain text and always escaped. A user name cannot become a link, an image or a button.
+* Arguments named `label`, `title` or `text` are plain text and always escaped. A user name cannot become a link, an image, a button, a mention, a profile link or a formula: v1 also escapes `@`, `$` and full `g1` addresses, which gnoweb would otherwise turn into links and math.
 * Arguments named `body` or `md` are markdown you trust. Bob keeps them inside their component, closing any tag or code fence they leave open. Wrap user input in `ui.Text` or `ui.UserMarkdown`.
 * Links go through gno's URL sanitizer: `javascript:` and friends are dropped.
 * Charts and badges are SVG images whose text is escaped and whose attributes are filtered. They carry alt text that says what they show.
@@ -123,7 +130,7 @@ Realms built with Bob keep the signing page address in a variable their owner ca
 * On a phone gnoweb stacks columns and squeezes tables to the screen, breaking words mid-letter rather than scrolling, and images in a cell shrink with their text. Keep tables to about three columns, keep image chips out of cells next to long text, and use `Mark` instead of the `Status` chip in a table. `Changes` and `Permissions` are lists for this reason.
 * The folded line of a details block (and so of a `Records` entry) is plain text: no links, icons or bold.
 * There is no hover, popover, toast or drag and drop. Bob turns those patterns into links, folded details and signed calls: a board moves a card with a call, a confirmation is a review page.
-* A realm's state costs a deposit of 100 ugnot per stored byte on gno.land. Prefer bounded data (capped feeds, rolling day counts) over ever-growing lists. See `r/bob/bricks/v0` for the patterns.
+* A realm's state costs a deposit of 100 ugnot per stored byte on gno.land. Prefer bounded data (capped feeds, rolling day counts) over ever-growing lists. See `r/bob/bricks/v1` for the patterns.
 
 ## Develop
 
@@ -133,7 +140,7 @@ scripts/dev.sh           # local chain + gnoweb at http://127.0.0.1:8888
 scripts/test.sh          # format, lint, unit tests, filetests, page tests, consistency checks
 ```
 
-To use the signing page locally, serve `web/` (for example `python3 -m http.server 8090 --bind 127.0.0.1` inside `web/`) and point a realm at it with `SetSigner("http://127.0.0.1:8090/sign/")`.
+To see Adena open from a local page, add a custom network in Adena with RPC `http://127.0.0.1:26657` and chain ID `dev`, and switch to it. Without that, sign buttons open gnoweb's function page. To try the signing page locally, serve `web/` (`python3 -m http.server 8090 --bind 127.0.0.1` inside `web/`) and set `Call.Signer` to `http://127.0.0.1:8090/sign/`.
 
 v1.8.1 is the gno version whose gnoweb onyx-1 and gnoland-1 serve, so the local preview matches the live sites.
 

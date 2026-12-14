@@ -16,11 +16,11 @@ scripts/build-deploy.sh <namespace>
 
 The copy lands in `build/<namespace>/`. It leaves out tests, filetests and the dev-only kitchen realm.
 
-## 2. Choose the signing page address
+## 2. The signing page (optional)
 
-`p/bob/action/v0` has a default signing page (`DefaultSigner`). The package is immutable once deployed, so that address should be one you control for good. Realms can override it at any time with `SetSigner`.
+v1 sign buttons need no hosted page: they link to the function's `$help` page and Adena opens the call. Only a `Call` that sets `Signer` uses a signing page, and the v0 packages default to one.
 
-Bob's own deploy uses `https://sign.gnopulse.xyz/`, a static copy of `web/sign/` served by the GnoPulse edge. It is its own site: it shares no cookies, storage or wallet connection with gnopulse.xyz or rush.gnopulse.xyz. To update it, copy `web/sign/` into the GnoPulse repo's `deploy/bob-sign/` and bump the `?v=` numbers in `index.html`.
+Bob's hosted page is `https://sign.gnopulse.xyz/` (`action.HostedSigner`), a static copy of `web/sign/` served by the GnoPulse edge. It is its own site: it shares no cookies, storage or wallet connection with gnopulse.xyz or rush.gnopulse.xyz. To update it, copy `web/sign/` into the GnoPulse repo's `deploy/bob-sign/` and bump the `?v=` numbers in `index.html`. Keep it up while v0 realms are on chain, since their buttons open it.
 
 ## 3. Deploy in order
 
@@ -45,6 +45,12 @@ Packages first, each after the ones it imports:
 4. `p/<ns>/action/v0`
 5. `r/<ns>/bricks/v0`
 6. `r/<ns>/gallery/v0`
+7. `p/<ns>/ui/v1`
+8. `p/<ns>/action/v1`
+9. `r/<ns>/bricks/v1`
+10. `r/<ns>/gallery/v1`
+
+A new namespace only needs svg/v0, chart/v0 and the v1 packages. The deploy page skips packages already live.
 
 ```bash
 gnokey maketx addpkg \
@@ -54,13 +60,12 @@ gnokey maketx addpkg \
   -broadcast <key>
 ```
 
-The deployer becomes the owner of both realms (the address that may call `SetSigner`).
+The v0 realms make the deployer their owner, the address that may call `SetSigner`. The v1 realms have no owner and no `SetSigner`.
 
 ## 4. Check
 
 * Open the gallery and the demo app on the chain's gnoweb.
-* Press Claim on the demo app and sign it through the signing page.
-* Run `SetSigner` from the owner key if the signing page lives somewhere other than the default.
+* Press Claim on the v1 demo app: Adena should open on the same page. Approve it, reload, and the balance shows 100 BRICK.
 
 ## Costs
 

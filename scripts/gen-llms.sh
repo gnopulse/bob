@@ -24,7 +24,8 @@ gen() {
     echo
     echo '```'
     # gno doc escapes markdown characters; inside a code block they read as is.
-    (cd "p/bob/$p/v0" && gno doc -all .) | sed -e 's/\\\([][*_<>]\)/\1/g'
+    v=v0; case $p in ui|action) v=v1 ;; esac
+    (cd "p/bob/$p/$v" && gno doc -all .) | sed -e 's/\\\([][*_<>]\)/\1/g'
     echo '```'
   done
 }
