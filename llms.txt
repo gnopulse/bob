@@ -8,9 +8,9 @@ Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.8.1, the ver
 
 ## Links
 
-- Gallery, the live documentation (every component next to its code): https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1
+- Gallery, the live documentation (every component next to its code): https://gno.land/r/nym-bobkit001/gallery/v1 (mainnet) and https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1 (onyx testnet)
   - Sections: `:start`, `:layout`, `:data`, `:charts`, `:actions`, `:feedback`, `:text`, plus `:examples` (five whole pages: a token dashboard, a DAO, a bounty board, a network status page, and a live GovDAO and validator page), `:playground` (try a component with your own values and copy the code) and `:icons` (all 497 icon names gnoweb can draw, searchable). Append the section to the gallery URL, e.g. `.../gallery/v1:charts`.
-- BRICK, the demo app (a free test token with a faucet, transfers, spender approvals, a sortable holders table, an activity feed and charts, its whole page built with Bob): https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1
+- BRICK, the demo app (a free test token with a faucet, transfers, spender approvals, a sortable holders table, an activity feed and charts, its whole page built with Bob): https://gno.land/r/nym-bobkit001/bricks/v1 (mainnet, also in the grc20reg token registry) and https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1 (onyx)
 - Optional hosted signing page, for links used outside gnoweb: https://sign.gnopulse.xyz/
 - Starter realm to copy (a guestbook): `r/bob/dev/starter/v0` in the repo
 - The example in this file, compiled and tested: `r/bob/dev/tipjar/v0` in the repo
@@ -18,16 +18,16 @@ Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.8.1, the ver
 
 ## Import paths
 
-Bob's packages are deployed on onyx-1. You import them; you do not deploy them.
+Bob's packages are deployed on gnoland-1 (mainnet) and onyx-1, at the same paths. You import them; you do not deploy them.
 
-| Package | On onyx-1 | In a local gnodev started from the Bob repo |
+| Package | On gnoland-1 and onyx-1 | In a local gnodev started from the Bob repo |
 | --- | --- | --- |
 | Components | `gno.land/p/nym-bobkit001/ui/v1` | `gno.land/p/bob/ui/v1` |
 | Charts | `gno.land/p/nym-bobkit001/chart/v0` | `gno.land/p/bob/chart/v0` |
 | Wallet actions and forms | `gno.land/p/nym-bobkit001/action/v1` | `gno.land/p/bob/action/v1` |
 | SVG engine (rarely needed directly) | `gno.land/p/nym-bobkit001/svg/v0` | `gno.land/p/bob/svg/v0` |
 
-The package names are `ui`, `chart`, `action` and `svg` whichever path you use. The reference in part 2 shows the `bob` paths; on onyx, replace `gno.land/p/bob/` with `gno.land/p/nym-bobkit001/`. Bob is not on gnoland-1 (mainnet) yet, but `action` already knows the gnoland-1 chain.
+The package names are `ui`, `chart`, `action` and `svg` whichever path you use. The reference in part 2 shows the `bob` paths; on gnoland-1 or onyx, replace `gno.land/p/bob/` with `gno.land/p/nym-bobkit001/`. Mainnet has only the current packages (ui and action v1, chart and svg v0); the v0 ui and action are on onyx only.
 
 ## How Bob works
 
@@ -194,7 +194,7 @@ scripts/test.sh          # fmt, lint, unit tests, filetests, signing page tests,
 - Put your realm under `r/bob/<app>/v0` with a `gnomod.toml` (`module = "gno.land/r/bob/<app>/v0"`, `gno = "0.9"`), restart `scripts/dev.sh`, open `http://127.0.0.1:8888/r/bob/<app>/v0`. The fastest start is copying `r/bob/dev/starter/v0`.
 - Test pages with plain Go-style tests that call `Render` for each route and check for key text (see `starter_test.gno`), and `gno test ./r/bob/<app>/v0`.
 - To see sign buttons open Adena locally, add a custom network in Adena (RPC `http://127.0.0.1:26657`, chain ID `dev`) and switch to it.
-- To deploy on onyx, switch imports to `gno.land/p/nym-bobkit001/...`, set the module path to a namespace you own (a name registered at `r/sys/namereg/v0`, of the form `nym-<5 to 13 letters><3 digits>`, or your address `gno.land/r/g1.../`) and send it with Adena or `gnokey maketx addpkg`. Onyx runs in inert mode: new code waits until one of its package approvers enables it. Code on gno.land is permanent: a path cannot be changed or removed, so version paths (`/v0`, `/v1`).
+- To deploy on gnoland-1 or onyx, switch imports to `gno.land/p/nym-bobkit001/...`, set the module path to a namespace you own (a name registered at `r/sys/namereg/v0`, of the form `nym-<5 to 13 letters><3 digits>`, or your address `gno.land/r/g1.../`) and send it with Adena or `gnokey maketx addpkg`. Both chains run in inert mode: new code waits until one of its package approvers enables it. Code on gno.land is permanent: a path cannot be changed or removed, so version paths (`/v0`, `/v1`).
 
 ## Mistakes to avoid
 
@@ -202,7 +202,7 @@ scripts/test.sh          # fmt, lint, unit tests, filetests, signing page tests,
 - Nesting `Stats`, `Cards`, `Grid` or `Board` inside `Columns`.
 - Making `Arg` values anything but strings, or giving them in a different order from the function's parameters.
 - Pointing `Call.Pkg` at a `p/` package (only realms can be called) or calling an unexported function.
-- Using a `gno.land/p/bob/...` import on onyx (it does not exist there) or a `nym-bobkit001` import in a local gnodev started from the repo.
+- Using a `gno.land/p/bob/...` import on gnoland-1 or onyx (it does not exist there) or a `nym-bobkit001` import in a local gnodev started from the repo.
 - Giving a form `Exec` when the input needs checking first. An `Exec` form calls the function straight away; validate on a review page instead.
 - Wide tables on phones, long stat values, links in `Record.Summary`.
 - Unbounded slices or maps that grow with every call, and sorting all data inside `Render`.

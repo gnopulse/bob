@@ -78,7 +78,7 @@ python3 -m http.server 8090 --bind 127.0.0.1 --directory web
 
 Open `http://127.0.0.1:8090/deploy/?chain=gnoland-1`. The page marks the network as mainnet, shows the account's balance against an estimate of what the remaining packages need, and refuses a bundle built for another chain. Names are registered the same way as on onyx (`r/sys/namereg/v0`, free, `nym-` names), and mainnet is also in inert mode: sent packages wait for a package approver.
 
-Rehearsed on 2026-12-14 by sending the exact mainnet build, under another name, to a local gnodev with mainnet's storage price:
+Sent on 2026-12-14 from the onyx deploy address; all six wait for the mainnet approver (automatic mode). Rehearsed on 2026-12-14 by sending the exact mainnet build, under another name, to a local gnodev with mainnet's storage price:
 
 | Package | Gas used | Gas asked | Storage deposit |
 | --- | ---: | ---: | ---: |

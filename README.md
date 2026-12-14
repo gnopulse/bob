@@ -2,10 +2,14 @@
 
 Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat cards, sortable tables, charts, badges, alerts, forms and sign buttons that open the Adena wallet, all drawn by your realm's `Render` and shown by gnoweb. Realm pages need no frontend, server or JavaScript of their own.
 
-## Live on onyx-1
+## Live on gno.land and onyx-1
 
-* [Gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1): every component next to its code, example pages, icons and a playground
-* [BRICK](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1): the demo app, a free test token whose whole page is built with Bob
+| | gno.land mainnet (gnoland-1) | onyx-1 testnet |
+| --- | --- | --- |
+| Gallery: every component next to its code, example pages, icons and a playground | [gno.land/r/nym-bobkit001/gallery/v1](https://gno.land/r/nym-bobkit001/gallery/v1) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1) |
+| BRICK: the demo app, a free token whose whole page is built with Bob | [gno.land/r/nym-bobkit001/bricks/v1](https://gno.land/r/nym-bobkit001/bricks/v1) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1) |
+
+On mainnet BRICK is also listed in the token registry (`r/nt/grc20reg/v0`), so wallets can show it.
 
 v1 is current. The v0 packages and realms stay on chain, since code there is permanent, but new realms should import v1.
 
@@ -28,13 +32,13 @@ func Render(path string) string {
 
 ## Use Bob in your realm
 
-Bob's packages are already on onyx-1, so you only deploy your own realm. Every component, with its code, is in the [gallery](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1); use the playground there to try values before you write them.
+Bob's packages are already on gno.land and onyx-1, so you only deploy your own realm. Every component, with its code, is in the [gallery](https://gno.land/r/nym-bobkit001/gallery/v1); use the playground there to try values before you write them.
 
 **1. Import the packages.** The path depends on where your realm runs:
 
 | Where | Import |
 | --- | --- |
-| onyx-1 | `gno.land/p/nym-bobkit001/ui/v1`, `action/v1` and `chart/v0` |
+| gnoland-1 or onyx-1 | `gno.land/p/nym-bobkit001/ui/v1`, `action/v1` and `chart/v0` |
 | A local gnodev started from this repo | `gno.land/p/bob/ui/v1`, `action/v1` and `chart/v0` |
 
 `chart` and `svg` had no changes, so they stay at v0.
@@ -67,7 +71,7 @@ func Render(path string) string {
 
 To build on it, copy the folder to `r/bob/<yourapp>/v0`, rename the module in its `gnomod.toml` and the package, run `scripts/dev.sh` and open `http://127.0.0.1:8888/r/bob/<yourapp>/v0`. Edits reload on save.
 
-**5. Deploy it.** Switch the imports to the onyx paths, set the module to a path you own (a registered name, or your address as `gno.land/r/g1.../`), then send it with Adena or gnokey:
+**5. Deploy it.** Switch the imports to the `nym-bobkit001` paths, set the module to a path you own (a registered name, or your address as `gno.land/r/g1.../`), then send it with Adena or gnokey:
 
 ```bash
 sed -i '' 's#gno.land/p/bob/#gno.land/p/nym-bobkit001/#g' *.gno   # on Linux: sed -i
@@ -75,6 +79,8 @@ gnokey maketx addpkg -pkgdir . -pkgpath gno.land/r/<you>/<yourapp>/v0 \
   -gas-fee 400000ugnot -gas-wanted 200000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land -broadcast <key>
 ```
+
+For mainnet use `-chainid gnoland-1 -remote https://rpc.gno.land`. Test on onyx first: code on gno.land is permanent.
 
 Onyx holds new code until one of its package approvers enables it; [docs/deploy.md](docs/deploy.md) covers namespaces, inert mode and costs.
 
