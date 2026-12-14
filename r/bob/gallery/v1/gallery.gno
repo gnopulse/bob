@@ -116,7 +116,7 @@ func home(req ui.Request) string {
 	return ui.Page(
 		nav(req, ""),
 		ui.Hero("Bob builds realm pages",
-			"A UI kit for gno.land. Stat cards, charts, tables, leaderboards and buttons that open a wallet, all drawn by your realm's Render. No frontend to host: wallet signing goes through one small static page.",
+			"A UI kit for gno.land. Stat cards, charts, tables, leaderboards and buttons that open a wallet, all drawn by your realm's Render. No frontend to host: sign buttons open Adena right from the page.",
 			ui.Button("Try the demo app", bricksURL("")),
 			ui.Button("Build your first page", req.Path("start"), ui.Outline),
 			ui.Button("See the examples", req.Path("examples"), ui.Outline),
