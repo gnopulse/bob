@@ -17,7 +17,8 @@ if ! [[ "$ns" =~ ^([a-z][a-z0-9_-]{2,}|g1[02-9ac-hj-np-z]{38})$ ]]; then
 fi
 out="build/$ns"
 rm -rf "$out"
-for dir in p/bob/svg/v0 p/bob/ui/v0 p/bob/chart/v0 p/bob/action/v0 r/bob/bricks/v0 r/bob/gallery/v0; do
+for dir in p/bob/svg/v0 p/bob/ui/v0 p/bob/chart/v0 p/bob/action/v0 r/bob/bricks/v0 r/bob/gallery/v0 \
+           p/bob/ui/v1 p/bob/action/v1 r/bob/bricks/v1 r/bob/gallery/v1; do
   dest="$out/${dir%%/bob/*}/$ns/${dir#*/bob/}"
   mkdir -p "$dest"
   for f in "$dir"/*.gno "$dir"/gnomod.toml; do

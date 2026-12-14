@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"gno.land/p/bob/action/v0"
+	"gno.land/p/bob/action/v1"
 	"gno.land/p/bob/chart/v0"
-	"gno.land/p/bob/ui/v0"
+	"gno.land/p/bob/ui/v1"
 )
 
 const (

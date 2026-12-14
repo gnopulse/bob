@@ -22,6 +22,10 @@ order = [
     ("p", "action/v0", 55_000_000),
     ("r", "bricks/v0", 105_000_000),
     ("r", "gallery/v0", 245_000_000),
+    ("p", "ui/v1", 140_000_000),
+    ("p", "action/v1", 55_000_000),
+    ("r", "bricks/v1", 100_000_000),
+    ("r", "gallery/v1", 245_000_000),
 ]
 pkgs = []
 for kind, rest, gas in order:
