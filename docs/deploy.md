@@ -67,6 +67,31 @@ The v0 realms make the deployer their owner, the address that may call `SetSigne
 * Open the gallery and the demo app on the chain's gnoweb.
 * Press Claim on the v1 demo app: Adena should open on the same page. Approve it, reload, and the balance shows 100 BRICK.
 
+## Mainnet (gnoland-1)
+
+Mainnet gets only the current packages: `svg/v0`, `chart/v0`, `ui/v1`, `action/v1`, `bricks/v1` and `gallery/v1`. Its BRICK also registers in `gno.land/r/nt/grc20reg/v0` at deploy, through `mainnet/r/bob/bricks/v1/register.gno`, which the build adds for gnoland-1 only (`scripts/test.sh` tests BRICK with it). The onyx BRICK is not registered.
+
+```bash
+scripts/build-deploy-page.sh nym-bobkit001 gnoland-1   # writes web/deploy/bundle-gnoland-1.json
+python3 -m http.server 8090 --bind 127.0.0.1 --directory web
+```
+
+Open `http://127.0.0.1:8090/deploy/?chain=gnoland-1`. The page marks the network as mainnet, shows the account's balance against an estimate of what the remaining packages need, and refuses a bundle built for another chain. Names are registered the same way as on onyx (`r/sys/namereg/v0`, free, `nym-` names), and mainnet is also in inert mode: sent packages wait for a package approver.
+
+Rehearsed on 2026-12-14 by sending the exact mainnet build, under another name, to a local gnodev with mainnet's storage price:
+
+| Package | Gas used | Gas asked | Storage deposit |
+| --- | ---: | ---: | ---: |
+| svg/v0 | 19.0M | 30M | 1.84 GNOT |
+| chart/v0 | 65.1M | 100M | 5.21 GNOT |
+| ui/v1 | 94.0M | 140M | 8.85 GNOT |
+| action/v1 | 35.9M | 55M | 2.99 GNOT |
+| bricks/v1 | 67.5M | 120M | 6.12 GNOT |
+| gallery/v1 | 161.4M | 245M | 9.80 GNOT |
+| **Total** | | | **34.8 GNOT** |
+
+Mainnet's gas price is 1 ugnot per 1,000 gas, so the fees for all six plus the name come to about 0.7 GNOT. Fund the deploying account with about 36 GNOT of spendable balance (vesting coins do not count); the page's estimate is a little higher on purpose.
+
 ## Costs
 
 Measured by deploying a renamed build to a local gnodev with mainnet's storage price (100 ugnot per byte), gno v1.8.1, 2026-12-10, after the GovDAO page, permissions and app components were added:

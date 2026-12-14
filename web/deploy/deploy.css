@@ -19,3 +19,5 @@
 .file { margin-top: 10px; }
 .file-name { font-weight: 600; font-size: 13px; }
 .file pre { margin: 4px 0 0; padding: 10px; max-height: 320px; overflow: auto; background: var(--code); border-radius: 8px; font-size: 12px; line-height: 1.45; white-space: pre; }
+.card.warn { border-color: var(--warn); background: var(--warn-bg); }
+.card.warn h2 { color: var(--warn); }

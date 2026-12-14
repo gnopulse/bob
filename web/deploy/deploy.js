@@ -9,9 +9,16 @@
   const $ = (id) => document.getElementById(id);
   const show = (el, on = true) => { el.hidden = !on; };
 
-  // Onyx by default; ?chain=dev runs the same steps against a local gnodev.
-  const chainId = new URLSearchParams(location.search).get("chain") === "dev" ? "dev" : "onyx-1";
+  // Onyx by default; ?chain=dev runs the same steps against a local gnodev
+  // and ?chain=gnoland-1 against mainnet, which has a bundle of its own.
+  const asked = new URLSearchParams(location.search).get("chain");
+  const chainId = asked === "dev" || asked === "gnoland-1" ? asked : "onyx-1";
   const net = S.NETWORKS[chainId];
+  const bundleFile = chainId === "gnoland-1" ? "bundle-gnoland-1.json" : "bundle.json";
+  // Storage deposit per byte of package code, measured on 2026-12-10: the
+  // chain charges 100 ugnot per stored byte, and a package stores about 1.5
+  // times its source size once parsed. Used only for the estimate shown.
+  const DEPOSIT_PER_BYTE = 150;
   const NAMEREG = "gno.land/r/sys/namereg/v0";
   const REGISTER_GAS = 30000000;
 
@@ -232,13 +239,28 @@
       setAccount(await ensureNetwork(a));
       $("connect").textContent = "Reconnect";
       const bal = await balance(state.address);
-      status(bal === null ? "" : `This account holds ${S.formatUgnot(bal)} GNOT.`);
+      const need = estimate();
+      if (bal === null) status("");
+      else if (need && bal < need) status(`This account holds ${S.formatUgnot(bal)} GNOT. Sending every package not yet on chain needs about ${S.formatUgnot(need)} GNOT, mostly storage deposit. Fund it before you start.`, "bad");
+      else status(`This account holds ${S.formatUgnot(bal)} GNOT.${need ? ` Sending every package not yet on chain needs about ${S.formatUgnot(need)} GNOT, mostly storage deposit.` : ""}`);
     } catch (e) {
       status(e.message, "bad");
     } finally {
       state.busy = false;
       await refresh().catch((e) => status(e.message, "bad"));
     }
+  }
+
+  // estimate is the ugnot the packages not yet on chain would take: their
+  // storage deposit plus each transaction's fee. 0 when nothing is left.
+  function estimate() {
+    let total = 0n;
+    state.bundle.packages.forEach((p, i) => {
+      if (state.pkgs[i]) return;
+      total += BigInt(p.bytes * DEPOSIT_PER_BYTE);
+      if (state.price) total += S.fee(p.gas, state.price);
+    });
+    return total;
   }
 
   async function waitForAdena() {
@@ -294,11 +316,20 @@
   async function init() {
     const n = $("net");
     n.textContent = `${net.name} · ${chainId}`;
-    n.className = "net test";
+    n.className = net.mainnet ? "net main" : "net test";
+    document.title = `Deploy Bob · ${net.name}`;
+    $("main-note").hidden = !net.mainnet;
     try {
-      const res = await fetch("bundle.json", { cache: "no-store" });
-      if (!res.ok) throw new Error("bundle.json is missing. Run scripts/build-deploy-page.sh first.");
+      const res = await fetch(bundleFile, { cache: "no-store" });
+      if (!res.ok) throw new Error(`${bundleFile} is missing. Run scripts/build-deploy-page.sh${chainId === "gnoland-1" ? " <namespace> gnoland-1" : ""} first.`);
       state.bundle = await res.json();
+      // A bundle built for one chain is never sent to another: the mainnet
+      // bundle carries the token registry file and leaves out v0.
+      const built = state.bundle.chain || "onyx-1";
+      if (built !== chainId && !(built === "onyx-1" && chainId === "dev")) {
+        throw new Error(`${bundleFile} was built for ${built}, not ${chainId}. Rebuild it with scripts/build-deploy-page.sh.`);
+      }
+      $("bundle-name").textContent = bundleFile;
       const ns = state.bundle.namespace;
       $("ns").textContent = ns;
       $("ns-paths").textContent = `gno.land/p/${ns}/ and gno.land/r/${ns}/`;
