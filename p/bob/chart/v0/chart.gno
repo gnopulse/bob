@@ -209,6 +209,13 @@ func drawLegend(d *svg.Doc, names []string, o Options, w, top float64) float64 {
 	return y + 16
 }
 
+// labelBox is one placed x axis label: its text, anchor point and edges.
+type labelBox struct {
+	text    string
+	x, l, r float64
+	anchor  svg.Anchor
+}
+
 // xLabels writes category labels under the plot. Labels are placed left
 // to right and any label that would touch the one before it is skipped;
 // the last label always shows, since the latest point is the one people
@@ -221,20 +228,15 @@ func xLabels(p *plot, labels []string, centers []float64, slot float64) {
 	const gap = 10.0
 	w := p.d.Width()
 	maxW := maxF(minF(slot*3, 120), 24)
-	type box struct {
-		text    string
-		x, l, r float64
-		anchor  svg.Anchor
-	}
-	place := func(i int) box {
+	place := func(i int) labelBox {
 		t := svg.Truncate(labels[i], fontSize, maxW)
 		tw := svg.TextWidth(t, fontSize)
-		b := box{text: t, x: centers[i], anchor: svg.Middle, l: centers[i] - tw/2, r: centers[i] + tw/2}
+		b := labelBox{text: t, x: centers[i], anchor: svg.Middle, l: centers[i] - tw/2, r: centers[i] + tw/2}
 		if b.l < 0 {
-			b = box{text: t, x: 0, anchor: svg.Start, l: 0, r: tw}
+			b = labelBox{text: t, x: 0, anchor: svg.Start, l: 0, r: tw}
 		}
 		if b.r > w {
-			b = box{text: t, x: w, anchor: svg.End, l: w - tw, r: w}
+			b = labelBox{text: t, x: w, anchor: svg.End, l: w - tw, r: w}
 		}
 		return b
 	}

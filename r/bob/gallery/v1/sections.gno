@@ -247,19 +247,14 @@ func dataExamples() []example {
 	Empty: "No holders yet.",
 }.String()`,
 			demo: func(req ui.Request) string {
-				type row struct {
-					name, addr string
-					bal        int64
-					status     string
-				}
-				data := []row{
+				data := []holderRow{
 					{"alice", "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", 120_000, "active"},
 					{"bob", "g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj", 48_500, "idle"},
 					{"carol", "g1manfred47kzduec920z88wfr64ylksmdcedlf5", 1_200, "active"},
 				}
 				sortBy := req.Get("sort")
 				desc := req.Get("order") == "desc"
-				less := func(a, b row) bool {
+				less := func(a, b holderRow) bool {
 					if sortBy == "name" {
 						return a.name < b.name
 					}
@@ -761,4 +756,12 @@ func demoTicks() []chart.Tick {
 		ticks[i] = chart.Tick{Label: "Day " + strconv.Itoa(i+1), State: st}
 	}
 	return ticks
+}
+
+// holderRow is one row of the sortable table demo. It sits at package level
+// because the demo's sort closure takes it as a parameter.
+type holderRow struct {
+	name, addr string
+	bal        int64
+	status     string
 }

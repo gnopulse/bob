@@ -53,6 +53,11 @@
     return "";
   }
 
+  // parkedHeight is the block height of the copy parked at path, or 0.
+  async function parkedHeight(path) {
+    try { return Number(JSON.parse(await abci("vm/qpkgmeta_json", path)).height) || 0; } catch { return 0; }
+  }
+
   // nameOwner is the address that holds the namespace, or "".
   async function nameOwner(name) {
     const out = await abci("vm/qeval", `gno.land/r/sys/users.ResolveName("${name}")`);
@@ -171,6 +176,16 @@
         b.disabled = state.busy || !state.address || !nameReady || !previousSent || !state.price;
         b.addEventListener("click", () => sendPackage(i));
         li.append(b);
+      } else if (st === "waiting") {
+        // The submitter may replace their own parked copy, e.g. after the
+        // review asks for a change.
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `Resend ${p.path.split("/").slice(-2).join("/")}`;
+        b.title = "Replace the copy waiting for approval with this bundle's files. Only the account that sent it can do this.";
+        b.disabled = state.busy || !state.address || !state.price;
+        b.addEventListener("click", () => sendPackage(i, true));
+        li.append(b);
       }
       const det = document.createElement("details");
       const sum = document.createElement("summary");
@@ -275,10 +290,11 @@
     state.busy = true;
     renderName();
     renderPackages();
+    let ok = false;
     try {
       await fn();
       status(`${label} sent. Waiting for the next block…`);
-      for (let i = 0; i < 30 && !(await landed().catch(() => false)); i++) {
+      for (let i = 0; i < 30 && !(ok = await landed().catch(() => false)); i++) {
         await new Promise((r) => setTimeout(r, 2000));
       }
     } catch (e) {
@@ -289,7 +305,8 @@
     }
     state.busy = false;
     await refresh();
-    status(`${label}: done.`);
+    if (ok) status(`${label}: done.`);
+    else status(`${label}: the chain does not show it after a minute. Check the transaction in Adena before sending again.`, "bad");
   }
 
   function register() {
@@ -300,9 +317,12 @@
     }, REGISTER_GAS), async () => (await nameOwner(ns)) !== "");
   }
 
-  function sendPackage(i) {
+  // sendPackage sends package i. resend replaces a copy already parked
+  // for approval, so landing cannot be read from its state.
+  async function sendPackage(i, resend) {
     const p = state.bundle.packages[i];
-    return run(p.path, () => submit({
+    const before = resend ? await parkedHeight(p.path) : 0;
+    return run(resend ? `Resending ${p.path}` : p.path, () => submit({
       type: "/vm.m_addpkg",
       value: {
         creator: state.address,
@@ -310,7 +330,7 @@
         send: "",
         max_deposit: "",
       },
-    }, p.gas), async () => (await pkgState(p.path)) !== "");
+    }, p.gas), async () => resend ? (await parkedHeight(p.path)) > before : (await pkgState(p.path)) !== "");
   }
 
   async function init() {
