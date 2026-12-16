@@ -189,11 +189,7 @@ func Segments(title string, points []Point, o Options) string {
 	}
 	const bh = 16.0
 	// Legend rows, wrapped to the width.
-	type item struct {
-		x, y float64
-		text string
-	}
-	var items []item
+	var items []legendItem
 	lx, ly := 0.0, top+bh+22
 	for _, p := range ps {
 		t := p.Label + " " + o.fmt(p.Value) + " (" + formatValue(p.Value/total, Percent, "", "") + ")"
@@ -201,7 +197,7 @@ func Segments(title string, points []Point, o Options) string {
 		if lx > 0 && lx+iw > w {
 			lx, ly = 0, ly+18
 		}
-		items = append(items, item{lx, ly, t})
+		items = append(items, legendItem{lx, ly, t})
 		lx += iw
 	}
 	h := ly + 8
@@ -277,4 +273,10 @@ func Bullet(title string, value, target, max float64, o Options) string {
 		alt = title + ": " + alt
 	}
 	return d.Image(alt)
+}
+
+// legendItem is one entry of the status bar legend and where it goes.
+type legendItem struct {
+	x, y float64
+	text string
 }

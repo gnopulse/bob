@@ -80,7 +80,7 @@ Open `http://127.0.0.1:8090/deploy/?chain=gnoland-1`. The page marks the network
 
 Sent on 2026-12-14 from the onyx deploy address; all six wait for the mainnet approver (automatic mode). Rehearsed on 2026-12-14 by sending the exact mainnet build, under another name, to a local gnodev with mainnet's storage price:
 
-svg/v0, ui/v1 and action/v1 went live on 2026-12-14 and 15. The review held chart/v0 with "a value of a function-local type leaves the function": a closure in `xLabels` returned a type declared inside the function. That rule comes from the review, not the chain, so gnodev, onyx and `gno test` all accept the code. Types used across a closure now sit at package level (chart's `labelBox`, the gallery's `holderRow`). A package still waiting for approval shows a Resend button on the deploy page: the account that sent it may replace its parked copy at the same path, and a resend costs only gas.
+svg/v0, ui/v1 and action/v1 went live on 2026-12-14 and 15. The review held chart/v0 with "a value of a function-local type leaves the function": a closure in `xLabels` returned a type declared inside the function. That rule comes from the review, not the chain, so gnodev, onyx and `gno test` all accept the code. Every type now sits at package level, and `scripts/check_local_types.py` (run by `scripts/test.sh`) fails on any function-local type outside the frozen, already deployed packages. The rule is the review's, tracked in gnolang/gno#6063; the review's own rule list is not public. A package still waiting for approval shows a Resend button on the deploy page: the account that sent it may replace its parked copy at the same path, and a resend costs only gas.
 
 | Package | Gas used | Gas asked | Storage deposit |
 | --- | ---: | ---: | ---: |

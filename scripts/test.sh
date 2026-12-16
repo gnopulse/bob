@@ -28,6 +28,7 @@ echo "== signing page"
 node --test web/sign/core.test.js
 node --check web/deploy/deploy.js
 echo "== consistency"
+python3 scripts/check_local_types.py
 python3 scripts/check_palette.py
 python3 scripts/check_icons.py
 python3 scripts/check_networks.py

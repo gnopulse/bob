@@ -277,13 +277,7 @@ func statusExample(req ui.Request) string {
 	for i := range hours {
 		hours[i] = strconv.Itoa(i%24) + ":00"
 	}
-	type val struct {
-		name, addr string
-		up         float64
-		ok         bool
-		trend      []float64
-	}
-	vals := []val{
+	vals := []exampleValidator{
 		{"meadow", exampleAddrs[0], 99.98, true, wave(1, 14, 99, 1, 0.05)},
 		{"orchard-1", exampleAddrs[1], 99.91, true, wave(2, 14, 98, 2, 0.1)},
 		{"riverbank", exampleAddrs[2], 97.40, true, wave(3, 14, 99, 2, -0.2)},
@@ -426,4 +420,12 @@ func aboutExample(slug string) string {
 	return ui.FoldedAlert(ui.Note, "About this page", "The numbers here are made up to show the layout. "+
 		ui.Link("BRICK", bricksURL(""))+" is a live app whose numbers are real, and "+ui.Link("GovDAO, live", ui.RealmURL(pkgPath)+":examples/govdao")+" reads the real GovDAO. The code for this page is in "+
 		ui.Link("examples.gno", ui.RealmURL(pkgPath)+"$source&file=examples.gno")+".")
+}
+
+// exampleValidator is one row of the network status example.
+type exampleValidator struct {
+	name, addr string
+	up         float64
+	ok         bool
+	trend      []float64
 }
