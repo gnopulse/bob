@@ -51,19 +51,19 @@ func proposalCount() int {
 	return lo + 1
 }
 
-// proposalKind names what a proposal does, from the realm that built its
-// executor.
-func proposalKind(realm string) (string, ui.Kind) {
+// proposalKind names what a proposal does, from pkg, the path of the realm
+// that built its executor.
+func proposalKind(pkg string) (string, ui.Kind) {
 	switch {
-	case strings.HasPrefix(realm, "gno.land/r/sys/validators"):
+	case strings.HasPrefix(pkg, "gno.land/r/sys/validators"):
 		return "Validators", ui.Warning
-	case strings.Contains(realm, "memberstore"):
+	case strings.Contains(pkg, "memberstore"):
 		return "Members", ui.Info
-	case strings.Contains(realm, "treasury"):
+	case strings.Contains(pkg, "treasury"):
 		return "Treasury", ui.Caution
-	case strings.HasPrefix(realm, "gno.land/r/gov/dao"):
+	case strings.HasPrefix(pkg, "gno.land/r/gov/dao"):
 		return "GovDAO", ui.Info
-	case realm == "":
+	case pkg == "":
 		return "Text only", ui.Note
 	}
 	return "Other", ui.Note

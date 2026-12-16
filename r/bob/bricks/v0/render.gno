@@ -567,13 +567,13 @@ func approveChanges(o, spender address, amount int64) string {
 	if o == "" {
 		return ui.Paragraph("Add your address to the form to see the allowance before and after.")
 	}
-	cur := Token.Allowance(o, spender)
-	if cur == amount {
-		return ui.Paragraph("Nothing changes: " + ui.Text(ui.ShortAddress(spender.String())) + " may already move " + ui.Text(brick(cur)) + ".")
+	allowed := Token.Allowance(o, spender)
+	if allowed == amount {
+		return ui.Paragraph("Nothing changes: " + ui.Text(ui.ShortAddress(spender.String())) + " may already move " + ui.Text(brick(allowed)) + ".")
 	}
 	b, a := "", ""
-	if cur > 0 {
-		b = brick(cur)
+	if allowed > 0 {
+		b = brick(allowed)
 	}
 	if amount > 0 {
 		a = brick(amount)

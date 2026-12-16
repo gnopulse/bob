@@ -4,7 +4,7 @@
 
 This file is for AI assistants and developers who build realm pages with Bob. Part 1 is the guide: how Bob thinks, what to reach for, the rules gnoweb imposes, and a complete tested example. Part 2 is the full API reference of every package, generated from the source with `gno doc`. Read both before writing code: every exported function and type Bob has is listed in part 2, so if something is not there, Bob does not have it.
 
-Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.8.1, the version whose gnoweb onyx-1 and gnoland-1 serve.
+Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.9.0, the version onyx-1 and gnoland-1 run.
 
 ## Links
 
@@ -186,7 +186,7 @@ url := c.HelpURL()        // the bare $help link the button uses, "" if the call
 
 ```bash
 git clone https://github.com/gnopulse/bob && cd bob
-scripts/setup-tools.sh   # builds gno v1.8.1 into ~/.cache/bob-tools
+scripts/setup-tools.sh   # builds gno v1.9.0 into ~/.cache/bob-tools
 scripts/dev.sh           # local chain + gnoweb at http://127.0.0.1:8888 with every Bob package loaded; edits reload
 scripts/test.sh          # fmt, lint, unit tests, filetests, signing page tests, consistency checks
 ```

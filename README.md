@@ -141,14 +141,14 @@ A call can instead go to a signing page with `Signer: action.HostedSigner` (or y
 ## Develop
 
 ```bash
-scripts/setup-tools.sh   # builds gno v1.8.1 into ~/.cache/bob-tools (set BOB_TOOLS to move it)
+scripts/setup-tools.sh   # builds gno v1.9.0 into ~/.cache/bob-tools (set BOB_TOOLS to move it)
 scripts/dev.sh           # local chain + gnoweb at http://127.0.0.1:8888
 scripts/test.sh          # format, lint, unit tests, filetests, page tests, consistency checks
 ```
 
 To see Adena open from a local page, add a custom network in Adena with RPC `http://127.0.0.1:26657` and chain ID `dev`, and switch to it. Without that, sign buttons open gnoweb's function page. To try the signing page locally, serve `web/` (`python3 -m http.server 8090 --bind 127.0.0.1` inside `web/`) and set `Call.Signer` to `http://127.0.0.1:8090/sign/`.
 
-v1.8.1 is the gno version whose gnoweb onyx-1 and gnoland-1 serve, so the local preview matches the live sites.
+v1.9.0 is the gno version onyx-1 and gnoland-1 run, so local checks apply the chain's own type rules.
 
 ## Deploy
 

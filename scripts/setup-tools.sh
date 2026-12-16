@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds the pinned gno toolchain (gno, gnokey, gnodev, gnoweb) into
 # $BOB_TOOLS, outside the repo so gnodev does not load gno's own examples
-# as Bob packages. v1.8.1 is the version onyx-1 and gnoland-1 serve.
+# as Bob packages. v1.9.0 is the version onyx-1 and gnoland-1 run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
-GNO_VERSION="${GNO_VERSION:-v1.8.1}"
+GNO_VERSION="${GNO_VERSION:-v1.9.0}"
 
 mkdir -p "$BOB_TOOLS/bin"
 if [ ! -d "$GNOROOT/.git" ]; then
