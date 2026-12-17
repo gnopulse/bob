@@ -29,11 +29,12 @@ order = [
     ("p", "action/v1", 55_000_000),
     ("r", "bricks/v1", 100_000_000),
     ("r", "gallery/v1", 245_000_000),
+    ("r", "home", 60_000_000),
 ]
 pkgs = []
 if main:
     # Mainnet gets only the current packages; BRICK also registers in grc20reg.
-    keep = {"svg/v0", "chart/v0", "ui/v1", "action/v1", "bricks/v1", "gallery/v1"}
+    keep = {"svg/v0", "chart/v0", "ui/v1", "action/v1", "bricks/v1", "gallery/v1", "home"}
     order = [(k, r, 120_000_000 if r == "bricks/v1" else g) for k, r, g in order if r in keep]
 for kind, rest, gas in order:
     d = os.path.join(root, kind, ns, rest)

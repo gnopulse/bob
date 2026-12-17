@@ -8,6 +8,7 @@ Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.9.0, the ver
 
 ## Links
 
+- Home, Bob's front page linking every part: https://gno.land/r/nym-bobkit001/home (mainnet, once its review passes)
 - Gallery, the live documentation (every component next to its code): https://gno.land/r/nym-bobkit001/gallery/v1 (mainnet) and https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1 (onyx testnet)
   - Sections: `:start`, `:layout`, `:data`, `:charts`, `:actions`, `:feedback`, `:text`, plus `:examples` (five whole pages: a token dashboard, a DAO, a bounty board, a network status page, and a live GovDAO and validator page), `:playground` (try a component with your own values and copy the code) and `:icons` (all 497 icon names gnoweb can draw, searchable). Append the section to the gallery URL, e.g. `.../gallery/v1:charts`.
 - BRICK, the demo app (a free test token with a faucet, transfers, spender approvals, a sortable holders table, an activity feed and charts, its whole page built with Bob): https://gno.land/r/nym-bobkit001/bricks/v1 (mainnet, also in the grc20reg token registry) and https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1 (onyx)

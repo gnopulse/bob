@@ -49,6 +49,7 @@ Packages first, each after the ones it imports:
 8. `p/<ns>/action/v1`
 9. `r/<ns>/bricks/v1`
 10. `r/<ns>/gallery/v1`
+11. `r/<ns>/home`, Bob's front page: gnoweb links a namespace's page to it
 
 A new namespace only needs svg/v0, chart/v0 and the v1 packages. The deploy page skips packages already live.
 
@@ -69,7 +70,7 @@ The v0 realms make the deployer their owner, the address that may call `SetSigne
 
 ## Mainnet (gnoland-1)
 
-Mainnet gets only the current packages: `svg/v0`, `chart/v0`, `ui/v1`, `action/v1`, `bricks/v1` and `gallery/v1`. Its BRICK also registers in `gno.land/r/nt/grc20reg/v0` at deploy, through `mainnet/r/bob/bricks/v1/register.gno`, which the build adds for gnoland-1 only (`scripts/test.sh` tests BRICK with it). The onyx BRICK is not registered.
+Mainnet gets only the current packages: `svg/v0`, `chart/v0`, `ui/v1`, `action/v1`, `bricks/v1`, `gallery/v1` and `home`. Its BRICK also registers in `gno.land/r/nt/grc20reg/v0` at deploy, through `mainnet/r/bob/bricks/v1/register.gno`, which the build adds for gnoland-1 only (`scripts/test.sh` tests BRICK with it). The onyx BRICK is not registered.
 
 ```bash
 scripts/build-deploy-page.sh nym-bobkit001 gnoland-1   # writes web/deploy/bundle-gnoland-1.json
@@ -82,6 +83,8 @@ Sent on 2026-12-14 from the onyx deploy address; all six wait for the mainnet ap
 
 svg/v0, ui/v1 and action/v1 went live on 2026-12-14 and 15. The review held chart/v0 with "a value of a function-local type leaves the function": a closure in `xLabels` returned a type declared inside the function. That rule comes from the review, not the chain, so gnodev, onyx and `gno test` all accept the code. Every type now sits at package level, and `scripts/check_local_types.py` (run by `scripts/test.sh`) fails on any function-local type outside the frozen, already deployed packages. The rule is the review's, tracked in gnolang/gno#6063; the review's own rule list is not public. On 2026-12-16 chart went live, then bricks/v1 and gallery/v1 passed review but the chain refused them at enable: gnoland-1 had moved to v1.9.0, whose type check refuses a binding named after a builtin (`realm`) or `cur` outside a crossing function's first parameter. Both were renamed, and the pinned toolchain moved to v1.9.0 so `scripts/test.sh` applies the chain's own checks. A package still waiting for approval shows a Resend button on the deploy page: the account that sent it may replace its parked copy at the same path, and a resend costs only gas.
 
+`r/<ns>/home` is Bob's front page, added on 2026-12-16 so a visitor arriving at the namespace finds every part in one place. Its page is fixed except for a "New" list of links, which only the owner address written in `r/bob/home/home.gno` can change, with `AddLink` and `RemoveLink`: that is how a later package, such as a new diagram package or `gallery/v2`, gets listed without touching anything already live. The owner is a constant, not the caller of `init`, because on gnoland-1 `init` runs when the reviewer enables the package. Links must be paths on the site (`/r/...` or `/p/...`), at most 20.
+
 | Package | Gas used | Gas asked | Storage deposit |
 | --- | ---: | ---: | ---: |
 | svg/v0 | 19.0M | 30M | 1.84 GNOT |
@@ -90,7 +93,8 @@ svg/v0, ui/v1 and action/v1 went live on 2026-12-14 and 15. The review held char
 | action/v1 | 35.9M | 55M | 2.99 GNOT |
 | bricks/v1 | 67.5M | 120M | 6.12 GNOT |
 | gallery/v1 | 161.4M | 245M | 9.80 GNOT |
-| **Total** | | | **34.8 GNOT** |
+| home | not yet measured | 60M | about 0.7 GNOT (estimated from size) |
+| **Total (first six)** | | | **34.8 GNOT** |
 
 Mainnet's gas price is 1 ugnot per 1,000 gas, so the fees for all six plus the name come to about 0.7 GNOT. Fund the deploying account with about 36 GNOT of spendable balance (vesting coins do not count); the page's estimate is a little higher on purpose.
 

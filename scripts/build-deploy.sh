@@ -6,7 +6,7 @@
 #   scripts/build-deploy.sh nym-bobkit001 gnoland-1  # mainnet: v1 only
 #
 # For gnoland-1 only the current packages are built (svg and chart v0, ui,
-# action, bricks and gallery v1), and the files under mainnet/ are added
+# action, bricks and gallery v1, and home), and the files under mainnet/ are added
 # to their package: BRICK registers itself in grc20reg there.
 #
 # gno.land/p/bob/... becomes gno.land/p/<namespace>/..., and the same for
@@ -25,10 +25,10 @@ case "$chain" in
   onyx-1|dev)
     out="build/$ns"
     dirs="p/bob/svg/v0 p/bob/ui/v0 p/bob/chart/v0 p/bob/action/v0 r/bob/bricks/v0 r/bob/gallery/v0
-          p/bob/ui/v1 p/bob/action/v1 r/bob/bricks/v1 r/bob/gallery/v1" ;;
+          p/bob/ui/v1 p/bob/action/v1 r/bob/bricks/v1 r/bob/gallery/v1 r/bob/home" ;;
   gnoland-1)
     out="build/$ns-gnoland-1"
-    dirs="p/bob/svg/v0 p/bob/chart/v0 p/bob/ui/v1 p/bob/action/v1 r/bob/bricks/v1 r/bob/gallery/v1" ;;
+    dirs="p/bob/svg/v0 p/bob/chart/v0 p/bob/ui/v1 p/bob/action/v1 r/bob/bricks/v1 r/bob/gallery/v1 r/bob/home" ;;
   *) echo "unknown chain: $chain (onyx-1, dev or gnoland-1)" >&2; exit 2 ;;
 esac
 rm -rf "$out"
