@@ -9,6 +9,7 @@ Repo: https://github.com/gnopulse/bob (Apache 2.0). gno version: v1.9.0, the ver
 ## Links
 
 - Home, Bob's front page linking every part: https://gno.land/r/nym-bobkit001/home (mainnet, once its review passes)
+- Diagrams, the diagram package on real data: https://gno.land/r/nym-bobkit001/diagrams/v0 (mainnet, once its review passes). Use `diagram.Flow` for flowcharts and graphs (shared imports included), `diagram.State` for a state machine with its current state, `diagram.Tree` only for a true hierarchy, and `diagram.Sequence` for message flows; gnoweb draws the last one itself. Never write a ```mermaid block by hand from user text: `Seq` escapes it.
 - Gallery, the live documentation (every component next to its code): https://gno.land/r/nym-bobkit001/gallery/v1 (mainnet) and https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1 (onyx testnet)
   - Sections: `:start`, `:layout`, `:data`, `:charts`, `:actions`, `:feedback`, `:text`, plus `:examples` (five whole pages: a token dashboard, a DAO, a bounty board, a network status page, and a live GovDAO and validator page), `:playground` (try a component with your own values and copy the code) and `:icons` (all 497 icon names gnoweb can draw, searchable). Append the section to the gallery URL, e.g. `.../gallery/v1:charts`.
 - BRICK, the demo app (a free test token with a faucet, transfers, spender approvals, a sortable holders table, an activity feed and charts, its whole page built with Bob): https://gno.land/r/nym-bobkit001/bricks/v1 (mainnet, also in the grc20reg token registry) and https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1 (onyx)
@@ -1282,6 +1283,187 @@ type TextArea struct {
 	Required, Readonly              bool
 }
     TextArea is a multi-line field of 2 to 10 rows (default 4).
+
+```
+
+## package diagram
+
+```
+package diagram // import "gno.land/p/bob/diagram/v0"
+
+Package diagram draws boxes-and-arrows diagrams for realm pages: what gnoweb's
+own Mermaid support does not draw, and a safe way to write what it does.
+
+  - Flow draws a flowchart, laid out on chain: boxes, rounded steps, decisions
+    and labeled arrows, top to bottom or left to right, loops included.
+  - Machine draws a state diagram and marks the state a realm is in now,
+    so a page shows where a proposal, an auction or an account stands.
+  - Tree draws a hierarchy: packages and their imports, a DAO and its teams.
+  - Sequence writes a Mermaid sequence diagram, which gnoweb draws itself in
+    the page's light or dark theme. It escapes every label, so text from users
+    cannot break the diagram or show its source instead.
+
+Flow, Machine and Tree are SVG images, like Bob's charts. A node with an Href
+is listed as a link under its diagram, for drill-down pages, and every diagram
+carries a text version for screen readers.
+
+    diagram.Flow("How a claim works", []diagram.Node{
+    	{ID: "click", Label: "Press Claim", Shape: diagram.Round},
+    	{ID: "sign", Label: "Approve in Adena"},
+    	{ID: "done", Label: "100 BRICK", Shape: diagram.Round},
+    }, []diagram.Edge{{From: "click", To: "sign"}, {From: "sign", To: "done"}}, diagram.Options{})
+
+CONSTANTS
+
+const (
+	MaxNodes    = 40
+	MaxEdges    = 80
+	MaxTreeSize = 60
+	maxLabel    = 48
+	maxAlt      = 600
+)
+    Limits keep the work and the image of one diagram bounded.
+
+const (
+	MaxParticipants = 30
+	MaxStatements   = 200
+	maxSeqSource    = 15 << 10
+)
+    Limits of a sequence diagram, within gnoweb's own.
+
+const (
+	Down  Direction = iota // top to bottom
+	Right                  // left to right
+)
+const (
+	Box      Shape = iota // a rectangle: a step
+	Round                 // a pill: a start, an end or an outcome
+	Decision              // a diamond: a question, its edges the answers
+)
+
+FUNCTIONS
+
+func Flow(title string, nodes []Node, edges []Edge, o Options) string
+    Flow draws a flowchart. Nodes are placed in layers along the direction of
+    the edges; an edge that goes back up the flow (a loop) is drawn around the
+    side, and one from a node to itself as a small loop.
+
+func State(title string, m Machine, o Options) string
+    State draws a state diagram. States are gray, the current one in color with
+    a ring, and the start dot and final states follow the usual notation.
+
+func Tree(title string, root TreeNode, o Options) string
+    Tree draws a hierarchy from the top down: each parent centered over its
+    children, each depth in its own color.
+
+
+TYPES
+
+type Direction int
+    Direction is the way a Flow or Machine runs.
+
+const (
+	Down  Direction = iota // top to bottom
+	Right                  // left to right
+)
+type Edge struct {
+	From, To string // node IDs
+	Label    string // optional text on the arrow
+	Dashed   bool
+}
+    Edge is an arrow between two nodes.
+
+type Machine struct {
+	States      []Node
+	Transitions []Edge
+	Start       string   // the first state; a dot points to it
+	Current     string   // the state now, highlighted; may be empty
+	Final       []string // states that end it, drawn with a double border
+}
+    Machine is a state diagram: the states, the transitions between them,
+    where it starts and the state it is in now.
+
+type Node struct {
+	ID    string // unique; edges name it
+	Label string // text; long labels are shortened
+	Shape Shape
+	Color string // "#RRGGBB"; default from the palette
+	Href  string // optional; the node is listed as a link under the diagram
+}
+    Node is one box of a Flow or Machine.
+
+type Options struct {
+	Direction Direction
+	// HideText leaves out the folded text version under the diagram. The
+	// image's alt text still describes it.
+	HideText bool
+	// LinksLabel introduces the links to nodes with an Href; default
+	// "Open".
+	LinksLabel string
+}
+    Options tune a diagram. The zero value is a sensible default.
+
+type Seq struct {
+    // Has unexported fields.
+}
+
+func Sequence(title string) *Seq
+    Sequence starts a sequence diagram.
+
+func (s *Seq) Actor(key, label string) *Seq
+    Actor declares a stick figure: a person.
+
+func (s *Seq) Alt(label string) *Seq
+    Alt starts a block of alternatives; add others with Else, close it with End.
+
+func (s *Seq) Call(from, to, text string) *Seq
+    Call is a request: a solid arrow.
+
+func (s *Seq) Else(label string) *Seq
+    Else starts the next alternative of the innermost Alt.
+
+func (s *Seq) End() *Seq
+    End closes the innermost block. String closes any left open.
+
+func (s *Seq) Fail(from, to, text string) *Seq
+    Fail is a call that fails: a solid arrow ending in a cross.
+
+func (s *Seq) Loop(label string) *Seq
+    Loop starts a block that repeats; close it with End.
+
+func (s *Seq) Note(over, text string, and ...string) *Seq
+    Note puts a note over one participant, or over the span between two.
+
+func (s *Seq) Numbered() *Seq
+    Numbered numbers the messages.
+
+func (s *Seq) Opt(label string) *Seq
+    Opt starts a block that may not happen; close it with End.
+
+func (s *Seq) Participant(key, label string) *Seq
+    Participant declares a box, in the order participants should appear. A key used before it is declared appears with the key as its label.
+
+func (s *Seq) Reply(from, to, text string) *Seq
+    Reply is a response: a dashed arrow.
+
+func (s *Seq) String() string
+    String returns the diagram as a Mermaid block for the page, or a note saying why it cannot be drawn.
+
+type Shape int
+    Shape is how a node is drawn.
+
+const (
+	Box      Shape = iota // a rectangle: a step
+	Round                 // a pill: a start, an end or an outcome
+	Decision              // a diamond: a question, its edges the answers
+)
+type TreeNode struct {
+	Label    string
+	Href     string // optional; listed as a link under the tree
+	Color    string // "#RRGGBB"; default from the palette, by depth
+	Children []TreeNode
+}
+    TreeNode is one node of a Tree and the nodes under it.
 
 ```
 

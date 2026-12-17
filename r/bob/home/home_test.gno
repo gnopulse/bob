@@ -10,7 +10,7 @@ func TestRenderLinksEveryPart(t *testing.T) {
 	for _, want := range []string{
 		"/r/bob/gallery/v1", "/r/bob/gallery/v1:start", "/r/bob/gallery/v1:playground", "/r/bob/gallery/v1:examples", "/r/bob/bricks/v1",
 		"gno.land/p/bob/ui/v1", "gno.land/p/bob/chart/v0", "gno.land/p/bob/action/v1", "gno.land/p/bob/svg/v0",
-		"/p/bob/ui/v1", "llms.txt", "r/bob/dev/starter/v0",
+		"/p/bob/ui/v1", "llms.txt", "/r/bob/diagrams/v0", "gno.land/p/bob/diagram/v0", "r/bob/dev/starter/v0",
 		"Live on this page", "Be the first to claim BRICK", "Claim 100 BRICK", "onyx.testnets.gno.land",
 	} {
 		if !strings.Contains(out, want) {

@@ -20,6 +20,7 @@ const owner = address("g1x4z24q2v95kct7yf7ez8g5kkysl58tnkez2gc9")
 
 const (
 	galleryPath = "gno.land/r/bob/gallery/v1"
+	diagramsURL = "/r/bob/diagrams/v0"
 	bricksPath  = "gno.land/r/bob/bricks/v1"
 	repoURL     = "https://github.com/gnopulse/bob"
 	testnetURL  = "https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1"

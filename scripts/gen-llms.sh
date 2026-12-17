@@ -18,7 +18,7 @@ gen() {
   echo '# Part 2: API reference'
   echo
   echo 'Generated from the source with `gno doc -all`. Paths are the repo'"'"'s `gno.land/p/bob/...`; on onyx-1 use `gno.land/p/nym-bobkit001/...`.'
-  for p in ui chart action svg; do
+  for p in ui chart action diagram svg; do
     echo
     echo "## package $p"
     echo

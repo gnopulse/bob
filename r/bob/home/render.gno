@@ -16,6 +16,7 @@ func packages() []pkg {
 		{"UI components", "grid-squares", "gno.land/p/bob/ui/v1", "Layout, stat cards, sortable tables, leaderboards, timelines, proposals, boards, alerts, navigation and safe text. Every function returns markdown.", "layout"},
 		{"Charts", "chart-bar", "gno.land/p/bob/chart/v0", "Bar, line, area, donut, heatmap, calendar, gauge, sparkline and uptime charts, drawn on chain as SVG.", "charts"},
 		{"Actions", "hand", "gno.land/p/bob/action/v1", "Sign buttons that open Adena on the page, a review card for the call, and typed forms.", "actions"},
+		{"Diagrams", "share", "gno.land/p/bob/diagram/v0", "Flowcharts, state diagrams with the live state marked, trees, and sequence diagrams that gnoweb draws in your theme.", "diagrams"},
 		{"SVG engine", "code", "gno.land/p/bob/svg/v0", "The small, safe SVG writer the charts and badges use, with the color palette.", ""},
 	}
 }
@@ -43,9 +44,10 @@ func Render(path string) string {
 		newSection(),
 		liveSection(),
 		ui.Section("See it",
-			ui.Cards(3,
+			ui.Cards(2,
 				ui.Card{Icon: "book", Title: "Gallery", Href: galleryURL(""), Action: "Open the gallery", Body: "Every component live next to the code that draws it."},
 				ui.Card{Icon: "playground", Title: "Playground", Href: galleryURL("playground"), Action: "Try it", Body: "Try a component with your own values and copy the code."},
+				ui.Card{Icon: "share", Title: "Diagrams", Href: diagramsURL, Action: "See the diagrams", Body: "Flowcharts, a live state diagram for any address on BRICK, trees and sequence diagrams."},
 				ui.Card{Icon: "browser", Title: "Example pages", Href: galleryURL("examples"), Action: "See the examples", Body: "A token dashboard, a DAO, a bounty board, a status page and the chain's live GovDAO, each built with Bob."},
 			),
 		),
@@ -93,8 +95,11 @@ func newSection() string {
 }
 
 func docsLink(section string) string {
-	if section == "" {
+	switch section {
+	case "":
 		return ""
+	case "diagrams":
+		return ui.Link("See them live", diagramsURL)
 	}
 	return ui.Link("See them in the gallery", galleryURL(section))
 }
