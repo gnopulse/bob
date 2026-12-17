@@ -2,6 +2,7 @@ package diagram
 
 import (
 	"encoding/base64"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -42,10 +43,13 @@ func TestFlow(t *testing.T) {
 	for _, dir := range []Direction{Down, Right} {
 		out := Flow("Claiming", nodes, edges, Options{Direction: dir})
 		s := svgOf(t, out)
-		for _, want := range []string{"Press Claim", "Approve in Adena", "yes, later", "stroke-dasharray", "<title>Claiming</title>"} {
+		for _, want := range []string{"Press Claim", "Approve in Adena", "yes, later", "stroke-dasharray", "<title>Claiming</title>", "prefers-color-scheme:dark", `class="e"`, `class="a"`} {
 			if !strings.Contains(s, want) {
 				t.Errorf("dir %d: svg lacks %q", dir, want)
 			}
+		}
+		if !strings.HasPrefix(out, "\n**Claiming**\n") {
+			t.Errorf("the title should be on the page, above the image: %q", out[:40])
 		}
 		if !strings.Contains(out, "[Approve in Adena](/r/bob/bricks/v1)") {
 			t.Errorf("no link to the node with an Href: %s", out)
@@ -254,5 +258,112 @@ func TestLongEdgesGoAroundBoxes(t *testing.T) {
 	out := Flow("", []Node{{ID: "realm"}, {ID: "diagram"}, {ID: "ui"}}, []Edge{{From: "realm", To: "diagram"}, {From: "diagram", To: "ui"}, {From: "realm", To: "ui"}}, Options{})
 	if strings.Count(svgOf(t, out), "<rect") != 3 {
 		t.Error("a waypoint was drawn as a box")
+	}
+}
+
+func treasury() ([]Node, []Amount) {
+	return []Node{
+		{ID: "fees", Label: "Fees"}, {ID: "grants", Label: "Grants"},
+		{ID: "treasury", Label: "Treasury", Href: "/r/dao"},
+		{ID: "dev", Label: "Development"}, {ID: "ops", Label: "Operations"}, {ID: "kept", Label: "Kept"},
+	}, []Amount{
+		{From: "fees", To: "treasury", Value: 42000}, {From: "grants", To: "treasury", Value: 18000},
+		{From: "treasury", To: "dev", Value: 30000}, {From: "treasury", To: "ops", Value: 12000},
+		{From: "treasury", To: "kept", Value: 18000},
+	}
+}
+
+func TestSankey(t *testing.T) {
+	nodes, flows := treasury()
+	out := Sankey("Where the money went", nodes, flows, Options{Suffix: " GNOT"})
+	s := svgOf(t, out)
+	if strings.Count(s, `fill-opacity="0.38"`) != 5 {
+		t.Errorf("want 5 bands")
+	}
+	for _, want := range []string{"Treasury  60k GNOT", "Development  30k GNOT", "Fees  42k GNOT"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("svg lacks %q", want)
+		}
+	}
+	if !strings.Contains(out, "Fees → Treasury: 42k GNOT") || !strings.Contains(out, "[Treasury](/r/dao)") {
+		t.Errorf("text or links: %s", out)
+	}
+	// Development (30k) is the largest outflow and the first target, so it
+	// sits above Operations and Kept.
+	if strings.Index(s, ">Development") < 0 {
+		t.Error("no Development label")
+	}
+}
+
+func TestSankeyColumns(t *testing.T) {
+	nodes, flows := treasury()
+	out := Sankey("", nodes, flows, Options{Width: 500})
+	s := svgOf(t, out)
+	if !strings.Contains(s, `width="500"`) {
+		t.Error("width option ignored")
+	}
+	// The end points are labeled to the left of their bars.
+	if !strings.Contains(s, `text-anchor="end"`) {
+		t.Error("last column labels should end at their bars")
+	}
+}
+
+func TestSankeyErrors(t *testing.T) {
+	n := []Node{{ID: "a"}, {ID: "b"}}
+	cases := map[string]string{
+		Sankey("", n, nil, Options{}):                                                                      "at least one flow",
+		Sankey("", n, []Amount{{From: "a", To: "z", Value: 1}}, Options{}):                                 "not a node",
+		Sankey("", n, []Amount{{From: "a", To: "a", Value: 1}}, Options{}):                                 "to itself",
+		Sankey("", n, []Amount{{From: "a", To: "b", Value: -2}}, Options{}):                                "positive value",
+		Sankey("", n, []Amount{{From: "a", To: "b", Value: 1}, {From: "b", To: "a", Value: 1}}, Options{}): "must not loop",
+	}
+	for out, want := range cases {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %q, got %q", want, out)
+		}
+	}
+}
+
+func TestFormatValue(t *testing.T) {
+	for v, want := range map[float64]string{950: "950", 1200: "1.2k", 42000: "42k", 3400000: "3.4M", 0.5: "0.5", 5.6e9: "5.6B"} {
+		if got := formatValue(v, ""); got != want {
+			t.Errorf("formatValue(%v) = %q, want %q", v, got, want)
+		}
+	}
+}
+
+func TestTreeRight(t *testing.T) {
+	root := TreeNode{Label: "Bob", Children: []TreeNode{
+		{Label: "Gallery", Children: []TreeNode{{Label: "Start"}, {Label: "Examples"}, {Label: "Playground"}, {Label: "Icons"}}},
+		{Label: "Diagrams"}, {Label: "BRICK"},
+	}}
+	down := svgOf(t, Tree("", root, Options{}))
+	right := svgOf(t, Tree("", root, Options{Direction: Right}))
+	if !(svgWidth(t, right) < svgWidth(t, down)) {
+		t.Errorf("a wide tree drawn Right should be narrower: %v vs %v", svgWidth(t, right), svgWidth(t, down))
+	}
+	if strings.Count(right, "<rect") != 8 || !strings.Contains(right, ">Playground<") {
+		t.Error("nodes missing when drawn Right")
+	}
+}
+
+func svgWidth(t *testing.T, s string) float64 {
+	i := strings.Index(s, `width="`)
+	if i < 0 {
+		t.Fatal("no width")
+	}
+	s = s[i+7:]
+	v, err := strconv.ParseFloat(s[:strings.Index(s, `"`)], 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestSankeySkipsUnusedNodes(t *testing.T) {
+	n := []Node{{ID: "a", Label: "Faucet"}, {ID: "b", Label: "Holder"}, {ID: "c", Label: "Everyone else"}}
+	s := svgOf(t, Sankey("", n, []Amount{{From: "a", To: "b", Value: 100}}, Options{}))
+	if strings.Contains(s, "Everyone else") || strings.Count(s, "<rect") != 2 {
+		t.Errorf("a node with no flows was drawn: %s", s)
 	}
 }

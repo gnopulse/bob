@@ -8,7 +8,7 @@ Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat ca
 | --- | --- | --- |
 | Gallery: every component next to its code, example pages, icons and a playground | [gno.land/r/nym-bobkit001/gallery/v1](https://gno.land/r/nym-bobkit001/gallery/v1) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1) |
 | Home: Bob's front page, linking every part and package | gno.land/r/nym-bobkit001/home (sent, waiting for review) | not deployed |
-| Diagrams: flowcharts, a live state diagram, trees and sequence diagrams | gno.land/r/nym-bobkit001/diagrams/v0 (sent, waiting for review) | not deployed |
+| Diagrams: flowcharts, a live state diagram and Sankey chart, trees and sequence diagrams | gno.land/r/nym-bobkit001/diagrams/v0 (sent, waiting for review) | not deployed |
 | BRICK: the demo app, a free token whose whole page is built with Bob | [gno.land/r/nym-bobkit001/bricks/v1](https://gno.land/r/nym-bobkit001/bricks/v1) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1) |
 
 On mainnet BRICK is also listed in the token registry (`r/nt/grc20reg/v0`), so wallets can show it.
@@ -94,11 +94,11 @@ Using an AI assistant? Point it at [`llms.txt`](llms.txt): it holds the guide, t
 | --- | --- | --- |
 | UI components | `p/bob/ui/v1` | Layout, data (stat cards, sortable tables, leaderboards, timelines, record lists), app pieces (proposal cards with a vote bar, change lists, profiles, boards, permission panels), feedback, navigation, text and identity components. Every function returns markdown. |
 | Charts | `p/bob/chart/v0` | Bar, grouped and stacked bar, horizontal bar, line, area, sparkline, donut, heatmap, activity calendar, gauge, uptime tracker, segment bar and bullet charts, drawn on chain as SVG. |
-| Diagrams | `p/bob/diagram/v0` | Flowcharts and state diagrams laid out on chain (loops, labels, the current state marked), trees, and Mermaid sequence diagrams that gnoweb draws in the page's theme, with every label escaped. Nodes can link to pages, and each diagram has a text version for screen readers. |
+| Diagrams | `p/bob/diagram/v0` | Flowcharts and state diagrams laid out on chain (loops, labels, the current state marked), trees and Sankey charts, in the visitor's light or dark theme, and Mermaid sequence diagrams that gnoweb draws in the page's theme, with every label escaped. Nodes can link to pages, and each diagram has a text version for screen readers. |
 | Actions | `p/bob/action/v1` | Sign buttons that open Adena, a review card, links to gnoweb's function pages, gnokey commands, and typed form builders. |
 | SVG engine | `p/bob/svg/v0` | The small, safe SVG writer the charts and badges use, with the color palette. |
 | Gallery | `r/bob/gallery/v1` | The documentation: every component live next to its code, five whole example pages (a token dashboard, a DAO, a bounty board, a network status page, and a live page reading the chain's real GovDAO and validator set), an icon browser, and a playground. |
-| Diagrams page | `r/bob/diagrams/v0` | The diagram package on real data: the BRICK claim state of any address, a flowchart into the gallery, Bob's imports, a site map and what a sign button does. |
+| Diagrams page | `r/bob/diagrams/v0` | The diagram package on real data: the BRICK claim state of any address and where its BRICK went, a flowchart into the gallery, Bob's imports, a site map and what a sign button does. |
 | Home | `r/bob/home` | Bob's front page: what Bob is, the gallery, BRICK, each package with its import path, the starter and `llms.txt`. gnoweb links the namespace's page to it. The owner can add links to new packages with `AddLink`; nothing else on it changes. |
 | Demo app | `r/bob/bricks/v1` | BRICK, a free test token with a faucet, transfers and spender approvals, whose whole page is built with Bob. It has no owner. |
 | Signing page | `web/sign/` | An optional static page that checks a call against the chain and hands it to Adena, for links shared outside gnoweb. v0 buttons use it. |

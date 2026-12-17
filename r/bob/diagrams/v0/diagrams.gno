@@ -1,5 +1,5 @@
 // Package diagrams shows Bob's diagram package on real data: the claim
-// state of any address on BRICK, a flowchart that leads to the right Bob
+// state of any address on BRICK and where its BRICK went, a flowchart that leads to the right Bob
 // component, the packages Bob is built from, and what a sign button does.
 // It has no functions to call and holds nothing.
 package diagrams
@@ -39,11 +39,12 @@ func Render(path string) string {
 	}
 	return ui.Page(
 		ui.Breadcrumb(ui.Crumb{Label: "Bob", Href: ui.RealmURL(homePath)}, ui.Crumb{Label: "Diagrams"}),
-		ui.Hero("Diagrams", "Flowcharts, state diagrams and trees drawn on chain, and sequence diagrams that gnoweb draws in your theme. Every node can link somewhere, and every diagram has a text version for screen readers.",
+		ui.Hero("Diagrams", "Flowcharts, state diagrams, trees and Sankey charts drawn on chain in your light or dark theme, and sequence diagrams that gnoweb draws itself. Every node can link somewhere, and every diagram has a text version for screen readers.",
 			ui.Button("Read the package", ui.RealmURL(diagramPkg)),
 			ui.Button("Bob home", ui.RealmURL(homePath), ui.Outline),
 		),
 		claimSection(req),
+		flowSection(req),
 		chooserSection(),
 		importsSection(),
 		mapSection(),
@@ -51,10 +52,11 @@ func Render(path string) string {
 		ui.Section("What gnoweb draws and what Bob adds",
 			ui.Paragraph("gnoweb draws five Mermaid diagram types itself: sequence, pie, chart, timeline and kanban. Bob's charts already cover the last four, so this package adds what was missing."),
 			ui.List(
-				ui.Bold("Flowcharts and state diagrams")+", laid out on chain, with loops, labels and the current state marked.",
-				ui.Bold("Trees")+" for hierarchies.",
-				ui.Bold("Sequence diagrams")+" written as Mermaid with every label escaped, so text from users can never break them.",
-				ui.Bold("Links on nodes")+", for pages that drill down.",
+				"Flowcharts and state diagrams: "+ui.Bold("laid out on chain")+", with loops, labels and the current state marked.",
+				"Trees: "+ui.Bold("hierarchies")+" such as a site map.",
+				"Sankey charts: "+ui.Bold("where value went")+", each band as wide as its amount.",
+				"Sequence diagrams: "+ui.Bold("written as Mermaid")+" with every label escaped, so text from users can never break them.",
+				"Links on nodes: "+ui.Bold("pages that drill down")+".",
 			),
 		),
 		ui.Footer(ui.Link("Bob home", ui.RealmURL(homePath))+" · "+ui.Link("Gallery", ui.RealmURL(galleryPath))+" · "+ui.Link("Read this realm's code", ui.RealmURL(pkgPath)+"$source")),
@@ -85,7 +87,7 @@ func claimSection(req ui.Request) string {
 		action.Input{Name: "addr", Label: "Address, g1…", Value: addr},
 	}}.String()
 	return ui.Section("Where a BRICK claim stands",
-		diagram.State("The BRICK faucet", m, diagram.Options{Direction: diagram.Right}),
+		diagram.State("The BRICK faucet", m, diagram.Options{}),
 		note,
 		form,
 		ui.Details("Code", ui.CodeBlock("go", claimCode), false),
@@ -132,7 +134,98 @@ const claimCode = `m := diagram.Machine{
 	Start:   "new",
 	Current: claimState(addr), // read from BRICK as the page renders
 }
-diagram.State("The BRICK faucet", m, diagram.Options{Direction: diagram.Right})`
+diagram.State("The BRICK faucet", m, diagram.Options{})`
+
+// flowSection is a Sankey chart of where an address's BRICK came from and
+// went, read from BRICK as the page renders. All BRICK is minted by
+// claims, so what an address holds beyond its claims was sent to it, and
+// what it claimed but no longer holds it sent on.
+func flowSection(req ui.Request) string {
+	addr := strings.TrimSpace(req.Get("addr"))
+	intro := ui.Paragraph("A Sankey chart: each band is as wide as the BRICK it carries.")
+	if addr == "" || !address(addr).IsValid() {
+		nodes, flows := exampleFlows()
+		return ui.Section("Where value went",
+			intro,
+			ui.Paragraph("Enter an address above to see where its BRICK came from and went. Until then, a month of a DAO treasury, with made up numbers:"),
+			diagram.Sankey("A DAO treasury, one month (example)", nodes, flows, diagram.Options{Suffix: " GNOT"}),
+			ui.Details("Code", ui.CodeBlock("go", flowCode), false),
+		)
+	}
+	a := address(addr)
+	claimed := int64(bricks.ClaimsOf(a)) * bricks.ClaimAmount
+	held := bricks.BalanceOf(a)
+	others := bricks.TotalSupply() - claimed
+	if claimed == 0 && held == 0 {
+		return ui.Section("Where value went", intro,
+			ui.Empty("coins", "No BRICK yet", "This address has never claimed or received BRICK, so there is nothing to draw.", ui.Button("Claim on BRICK", ui.RealmURL(bricksPath))),
+		)
+	}
+	kept := held
+	if claimed < kept {
+		kept = claimed
+	}
+	unit := float64(bricks.ClaimAmount) / 100 // one BRICK
+	short := addr[:6] + "…" + addr[len(addr)-4:]
+	nodes := []diagram.Node{
+		{ID: "faucet", Label: "Faucet", Href: ui.RealmURL(bricksPath)},
+		{ID: "others", Label: "Everyone else"},
+		{ID: "addr", Label: short},
+		{ID: "held", Label: "Still held"},
+		{ID: "sent", Label: "Sent on"},
+	}
+	var flows []diagram.Amount
+	add := func(from, to string, v int64) {
+		if v > 0 {
+			flows = append(flows, diagram.Amount{From: from, To: to, Value: float64(v) / unit})
+		}
+	}
+	add("faucet", "addr", claimed)
+	add("faucet", "others", others)
+	add("others", "addr", held-kept)
+	add("addr", "held", held)
+	add("addr", "sent", claimed-kept)
+	return ui.Section("Where value went",
+		intro,
+		diagram.Sankey("Where "+short+"'s BRICK went", nodes, flows, diagram.Options{Suffix: " BRICK"}),
+		ui.Paragraph("Read from BRICK as this page loads: what it claimed, what others sent it, what it still holds and what it sent on."),
+		ui.Details("Code", ui.CodeBlock("go", flowCode), false),
+	)
+}
+
+func exampleFlows() ([]diagram.Node, []diagram.Amount) {
+	return []diagram.Node{
+		{ID: "fees", Label: "Swap fees"},
+		{ID: "grants", Label: "Grants"},
+		{ID: "treasury", Label: "Treasury"},
+		{ID: "dev", Label: "Development"},
+		{ID: "audits", Label: "Audits"},
+		{ID: "ops", Label: "Operations"},
+		{ID: "kept", Label: "Kept"},
+	}, []diagram.Amount{
+		{From: "fees", To: "treasury", Value: 42000},
+		{From: "grants", To: "treasury", Value: 18000},
+		{From: "treasury", To: "dev", Value: 26000},
+		{From: "treasury", To: "audits", Value: 9000},
+		{From: "treasury", To: "ops", Value: 7000},
+		{From: "treasury", To: "kept", Value: 18000},
+	}
+}
+
+const flowCode = `nodes := []diagram.Node{
+	{ID: "fees", Label: "Swap fees"},
+	{ID: "grants", Label: "Grants"},
+	{ID: "treasury", Label: "Treasury"},
+	{ID: "dev", Label: "Development"},
+	// ...
+}
+flows := []diagram.Amount{
+	{From: "fees", To: "treasury", Value: 42000},
+	{From: "grants", To: "treasury", Value: 18000},
+	{From: "treasury", To: "dev", Value: 26000},
+	// ...
+}
+diagram.Sankey("A DAO treasury, one month", nodes, flows, diagram.Options{Suffix: " GNOT"})`
 
 // chooserSection is a flowchart whose answers link to the gallery.
 func chooserSection() string {
@@ -228,7 +321,7 @@ func mapSection() string {
 	}}
 	return ui.Section("Every page of Bob",
 		ui.Paragraph("A tree is for a real hierarchy, like a site map. Each page in it is a link."),
-		diagram.Tree("", root, diagram.Options{LinksLabel: "Go to"}),
+		diagram.Tree("", root, diagram.Options{Direction: diagram.Right, LinksLabel: "Go to"}),
 		ui.Details("Code", ui.CodeBlock("go", mapCode), false),
 	)
 }
@@ -242,7 +335,7 @@ const mapCode = `root := diagram.TreeNode{Label: "Bob", Href: "/r/bob/home", Chi
 	{Label: "Diagrams", Href: "/r/bob/diagrams/v0"},
 	{Label: "BRICK", Href: "/r/bob/bricks/v1"},
 }}
-diagram.Tree("", root, diagram.Options{})`
+diagram.Tree("", root, diagram.Options{Direction: diagram.Right})`
 
 // sequenceSection shows a sign button's round trip, drawn by gnoweb.
 func sequenceSection() string {

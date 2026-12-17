@@ -431,27 +431,20 @@ func (g *graph) draw(title, kind string, o Options) string {
 			}
 		}
 	}
-	titleH := 0.0
-	if title != "" {
-		titleH = 26
-	}
 	w, h := acrossTotal+2*margin, alongMax+2*margin
 	if dir == Right {
 		w, h = alongMax+2*margin, acrossTotal+2*margin
 	}
-	h += titleH
 	d := svg.New(w, h)
-	d.Title(title)
-	if title != "" {
-		d.Text(margin, margin+4, clean(title), 14, svg.Start, edgeColor, 600)
-	}
-	ox, oy := margin, margin+titleH
+	d.Title(clean(title))
+	d.Raw(themeStyle)
+	ox, oy := margin, margin
 	// Edges first, so nodes sit on top of them.
 	loop := 0
 	var chips []chipAt
 	for _, e := range g.edges {
 		a, b := g.nodes[e.from], g.nodes[e.to]
-		ea := []string{"stroke", edgeColor, "stroke-width", "1.5"}
+		ea := []string{"stroke", edgeColor, "stroke-width", "1.5", "class", "e"}
 		if e.Dashed {
 			ea = append(ea, "stroke-dasharray", "5 4")
 		}
@@ -553,7 +546,7 @@ func (g *graph) draw(title, kind string, o Options) string {
 	if title != "" {
 		head += ", " + clean(title)
 	}
-	return finish(d.Image(altJoin(head, alt)), links, text, o)
+	return finish(title, d.Image(altJoin(head, alt)), links, text, o)
 }
 
 func halfAcross(dir Direction, n gnode) float64 {
@@ -617,7 +610,7 @@ func (p *pathB) String() string { return p.s }
 func arrow(d *svg.Doc, dir Direction, ox, oy, x, y, dx, dy float64) {
 	bx, by := x-dx*arrowLen, y-dy*arrowLen
 	px, py := -dy*arrowHalf, dx*arrowHalf
-	d.Path(newPath(dir, ox, oy).M(x, y).L(bx+px, by+py).L(bx-px, by-py).Z().String(), edgeColor)
+	d.Path(newPath(dir, ox, oy).M(x, y).L(bx+px, by+py).L(bx-px, by-py).Z().String(), edgeColor, "class", "a")
 }
 
 // chipAt is an edge label and where its center goes on the page.
@@ -642,7 +635,7 @@ func drawNode(d *svg.Doc, dir Direction, ox, oy float64, nd gnode) {
 	cx += ox
 	cy += oy
 	if nd.dot {
-		d.Circle(cx, cy, startDot, edgeColor)
+		d.Circle(cx, cy, startDot, edgeColor, "class", "a")
 		return
 	}
 	x, y := cx-nd.w/2, cy-nd.h/2

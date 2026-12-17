@@ -7,8 +7,9 @@
 //     included.
 //   - Machine draws a state diagram and marks the state a realm is in now,
 //     so a page shows where a proposal, an auction or an account stands.
-//   - Tree draws a hierarchy: packages and their imports, a DAO and its
-//     teams.
+//   - Tree draws a hierarchy: a site map, a DAO and its teams.
+//   - Sankey draws flows: where tokens, fees or votes went, each band as
+//     wide as its amount.
 //   - Sequence writes a Mermaid sequence diagram, which gnoweb draws itself
 //     in the page's light or dark theme. It escapes every label, so text
 //     from users cannot break the diagram or show its source instead.
@@ -74,6 +75,11 @@ type Options struct {
 	// LinksLabel introduces the links to nodes with an Href; default
 	// "Open".
 	LinksLabel string
+	// Width of a Sankey chart in px; default 640, clamped to 320..1200.
+	// Flowcharts, state diagrams and trees size themselves.
+	Width float64
+	// Suffix follows every value of a Sankey chart, e.g. " GNOT".
+	Suffix string
 }
 
 // Limits keep the work and the image of one diagram bounded.
@@ -106,6 +112,14 @@ const (
 	startDot   = 9.0
 	currentGap = 4.0
 )
+
+// themeStyle colors lines and arrows for the visitor's light or dark
+// setting, which gnoweb's default "System" theme follows. Both colors stay
+// readable on either background, in case the two settings differ; text
+// that needs the page's color, such as a title, is written outside the
+// image. Class t is text drawn over colored bands, with a halo in the
+// page's background color so it reads on any band.
+const themeStyle = `<style>.e{stroke:#6E7781}.a{fill:#6E7781}.t{fill:#24292F;stroke:#FFFFFF;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}@media (prefers-color-scheme:dark){.e{stroke:#A3ACB6}.a{fill:#A3ACB6}.t{fill:#E6EDF3;stroke:#0F0F0F}}</style>`
 
 const (
 	defaultColor = svg.Teal
@@ -156,9 +170,13 @@ func clean(s string) string {
 
 func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
 
-// finish wraps an image with its links and its text version.
-func finish(img string, links []string, text []string, o Options) string {
-	out := "\n" + img + "\n"
+// finish wraps an image with its title, its links and its text version.
+func finish(title, img string, links []string, text []string, o Options) string {
+	out := "\n"
+	if t := clean(title); t != "" {
+		out += ui.Bold(t) + "\n\n"
+	}
+	out += img + "\n"
 	links = unique(links)
 	if len(links) > 0 {
 		label := strings.TrimSpace(o.LinksLabel)

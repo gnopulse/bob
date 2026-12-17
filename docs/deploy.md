@@ -95,10 +95,13 @@ svg/v0, ui/v1 and action/v1 went live on 2026-12-14 and 15. The review held char
 | action/v1 | 35.9M | 55M | 2.99 GNOT |
 | bricks/v1 | 67.5M | 120M | 6.12 GNOT |
 | gallery/v1 | 161.4M | 245M | 9.80 GNOT |
-| diagram/v0 | not yet measured | 80M | about 3.2 GNOT (estimated from size) |
-| diagrams/v0 | not yet measured | 70M | about 1.2 GNOT (estimated from size) |
-| home | not yet measured | 60M | about 0.9 GNOT (estimated from size) |
+| diagram/v0 | 70.3M | 140M | 3.77 GNOT |
+| diagrams/v0 | 38.6M | 80M | 1.50 GNOT |
+| home | 27.6M | 60M | 1.38 GNOT |
 | **Total (first six)** | | | **34.8 GNOT** |
+| **Total (diagram, diagrams, home)** | | | **6.65 GNOT** |
+
+The last three were measured on 2026-12-16 the same way, on gno v1.9.0: the exact gnoland-1 build, renamed, deployed to a local gnodev that charges 100 ugnot per byte like mainnet. Their gas limits are about twice what they used. Sending them costs about 0.3 GNOT in fees on top of the 6.65 GNOT deposit.
 
 Mainnet's gas price is 1 ugnot per 1,000 gas, so the fees for all six plus the name come to about 0.7 GNOT. Fund the deploying account with about 36 GNOT of spendable balance (vesting coins do not count); the page's estimate is a little higher on purpose.
 
