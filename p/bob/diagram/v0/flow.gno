@@ -119,24 +119,16 @@ func newGraph(nodes []Node, edges []Edge, start string) (*graph, string) {
 			label = clean(n.ID)
 		}
 		gn := gnode{Node: n, label: label, color: pick(n.Color, defaultColor)}
-		pad := 2 * padX
 		if gn.Shape == Decision {
-			pad = 4 * padX
-		}
-		gn.lines = wrap(label, maxNodeW-pad)
-		widest := 0.0
-		for _, l := range gn.lines {
-			if tw := svg.TextWidth(l, fontSize); tw > widest {
-				widest = tw
+			gn.lines = wrapN(label, decisionRoom, 3)
+			gn.w, gn.h = diamondSize(gn.lines)
+		} else {
+			gn.lines = wrap(label, maxNodeW-2*padX)
+			gn.w = clampF(widestLine(gn.lines)+2*padX+1, minNodeW, maxNodeW)
+			gn.h = nodeH
+			if len(gn.lines) == 2 {
+				gn.h += lineGap
 			}
-		}
-		gn.w = clampF(widest+pad+1, minNodeW, maxNodeW)
-		gn.h = nodeH
-		if gn.Shape == Decision {
-			gn.h = decisionH
-		}
-		if len(gn.lines) == 2 {
-			gn.h += lineGap
 		}
 		g.nodes = append(g.nodes, gn)
 	}
@@ -660,30 +652,65 @@ func drawNode(d *svg.Doc, dir Direction, ox, oy float64, nd gnode) {
 	}
 }
 
+// widestLine is the width of the widest of lines.
+func widestLine(lines []string) float64 {
+	widest := 0.0
+	for _, l := range lines {
+		if tw := svg.TextWidth(l, fontSize); tw > widest {
+			widest = tw
+		}
+	}
+	return widest
+}
+
+// diamondSize fits a diamond around its text. A box of text w by h fits
+// inside a diamond W by H when w/W + h/H <= 1, so the diamond is about
+// twice the text in each direction: here the text takes just over half
+// the width and under half the height, with room to spare.
+func diamondSize(lines []string) (float64, float64) {
+	tw := widestLine(lines) + 10
+	th := float64(len(lines)-1)*lineGap + fontSize + 10
+	w := 1.9 * tw
+	h := th / (1 - tw/w)
+	if h < decisionH {
+		h = decisionH
+	}
+	return w, h
+}
+
 // wrap splits a label into at most two lines that fit room, at spaces,
 // shortening the second line if it still does not fit.
-func wrap(s string, room float64) []string {
-	if svg.TextWidth(s, fontSize) <= room {
-		return []string{s}
-	}
+func wrap(s string, room float64) []string { return wrapN(s, room, 2) }
+
+// wrapN splits a label into at most n lines that fit room, at spaces,
+// shortening the last line if the rest still does not fit.
+func wrapN(s string, room float64, n int) []string {
+	var lines []string
 	words := strings.Fields(s)
-	first := ""
-	i := 0
-	for ; i < len(words); i++ {
-		next := words[i]
-		if first != "" {
-			next = first + " " + words[i]
-		}
-		if svg.TextWidth(next, fontSize) > room {
+	for len(words) > 0 {
+		if len(lines) == n-1 {
+			lines = append(lines, svg.Truncate(strings.Join(words, " "), fontSize, room))
 			break
 		}
-		first = next
+		line, i := "", 0
+		for ; i < len(words); i++ {
+			next := words[i]
+			if line != "" {
+				next = line + " " + words[i]
+			}
+			if svg.TextWidth(next, fontSize) > room {
+				break
+			}
+			line = next
+		}
+		if line == "" { // one word wider than room
+			line, i = svg.Truncate(words[0], fontSize, room), 1
+		}
+		lines = append(lines, line)
+		words = words[i:]
 	}
-	if first == "" {
-		return []string{svg.Truncate(s, fontSize, room)}
+	if len(lines) == 0 {
+		return []string{""}
 	}
-	if i == len(words) {
-		return []string{first}
-	}
-	return []string{first, svg.Truncate(strings.Join(words[i:], " "), fontSize, room)}
+	return lines
 }

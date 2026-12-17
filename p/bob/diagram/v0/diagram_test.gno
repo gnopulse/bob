@@ -367,3 +367,18 @@ func TestSankeySkipsUnusedNodes(t *testing.T) {
 		t.Errorf("a node with no flows was drawn: %s", s)
 	}
 }
+
+func TestDiamondFitsItsText(t *testing.T) {
+	for _, label := range []string{"Ok?", "What does the page show?", "Is the address on the allow list for this round?"} {
+		lines := wrapN(label, decisionRoom, 3)
+		w, h := diamondSize(lines)
+		tw := widestLine(lines)
+		th := float64(len(lines)-1)*lineGap + fontSize
+		if tw/w+th/h > 0.9 {
+			t.Errorf("%q: text %vx%v crowds a diamond %vx%v", label, tw, th, w, h)
+		}
+		if w > 2.6*h {
+			t.Errorf("%q: diamond %vx%v is too flat", label, w, h)
+		}
+	}
+}

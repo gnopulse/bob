@@ -93,24 +93,25 @@ const (
 
 // Geometry, in px.
 const (
-	fontSize   = 13.0
-	chipSize   = 11.0
-	chipH      = 18.0
-	lineGap    = 16.0
-	waypoint   = 14.0
-	nodeH      = 36.0
-	decisionH  = 54.0
-	padX       = 14.0
-	minNodeW   = 64.0
-	maxNodeW   = 210.0
-	layerGap   = 58.0
-	orderGap   = 30.0
-	margin     = 18.0
-	loopGap    = 34.0
-	arrowLen   = 9.0
-	arrowHalf  = 5.0
-	startDot   = 9.0
-	currentGap = 4.0
+	fontSize     = 13.0
+	chipSize     = 11.0
+	chipH        = 18.0
+	lineGap      = 16.0
+	waypoint     = 14.0
+	nodeH        = 36.0
+	decisionH    = 54.0
+	decisionRoom = 110.0 // widest line of text in a diamond
+	padX         = 14.0
+	minNodeW     = 64.0
+	maxNodeW     = 210.0
+	layerGap     = 58.0
+	orderGap     = 30.0
+	margin       = 18.0
+	loopGap      = 34.0
+	arrowLen     = 9.0
+	arrowHalf    = 5.0
+	startDot     = 9.0
+	currentGap   = 4.0
 )
 
 // themeStyle colors lines and arrows for the visitor's light or dark
