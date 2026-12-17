@@ -7,8 +7,8 @@ Bob builds realm pages. It is a UI kit for [gno.land](https://gno.land): stat ca
 | | gno.land mainnet (gnoland-1) | onyx-1 testnet |
 | --- | --- | --- |
 | Gallery: every component next to its code, example pages, icons and a playground | [gno.land/r/nym-bobkit001/gallery/v1](https://gno.land/r/nym-bobkit001/gallery/v1) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1) |
-| Home: Bob's front page, linking every part and package | gno.land/r/nym-bobkit001/home (sent, waiting for review) | not deployed |
-| Diagrams: flowcharts, a live state diagram and Sankey chart, trees and sequence diagrams | gno.land/r/nym-bobkit001/diagrams/v0 (sent, waiting for review) | not deployed |
+| Home: Bob's front page, linking every part and package | [gno.land/r/nym-bobkit001/home](https://gno.land/r/nym-bobkit001/home) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/home) |
+| Diagrams: flowcharts, a live state diagram and Sankey chart, trees and sequence diagrams | [gno.land/r/nym-bobkit001/diagrams/v0](https://gno.land/r/nym-bobkit001/diagrams/v0) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/diagrams/v0) |
 | BRICK: the demo app, a free token whose whole page is built with Bob | [gno.land/r/nym-bobkit001/bricks/v1](https://gno.land/r/nym-bobkit001/bricks/v1) | [onyx](https://onyx.testnets.gno.land/r/nym-bobkit001/bricks/v1) |
 
 On mainnet BRICK is also listed in the token registry (`r/nt/grc20reg/v0`), so wallets can show it.
