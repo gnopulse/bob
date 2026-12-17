@@ -1,7 +1,9 @@
 package home
 
 import (
+	"gno.land/p/bob/action/v1"
 	"gno.land/p/bob/ui/v1"
+	"gno.land/r/bob/bricks/v1"
 )
 
 // pkg is one of Bob's packages, as the home page lists it.
@@ -14,7 +16,7 @@ func packages() []pkg {
 		{"UI components", "grid-squares", "gno.land/p/bob/ui/v1", "Layout, stat cards, sortable tables, leaderboards, timelines, proposals, boards, alerts, navigation and safe text. Every function returns markdown.", "layout"},
 		{"Charts", "chart-bar", "gno.land/p/bob/chart/v0", "Bar, line, area, donut, heatmap, calendar, gauge, sparkline and uptime charts, drawn on chain as SVG.", "charts"},
 		{"Actions", "hand", "gno.land/p/bob/action/v1", "Sign buttons that open Adena on the page, a review card for the call, and typed forms.", "actions"},
-		{"SVG engine", "code", "gno.land/p/bob/svg/v0", "The small, safe SVG writer the charts and badges use, with the color palette.", "charts"},
+		{"SVG engine", "code", "gno.land/p/bob/svg/v0", "The small, safe SVG writer the charts and badges use, with the color palette.", ""},
 	}
 }
 
@@ -39,11 +41,12 @@ func Render(path string) string {
 			ui.Button("Try the demo app", ui.RealmURL(bricksPath), ui.Outline),
 		),
 		newSection(),
+		liveSection(),
 		ui.Section("See it",
 			ui.Cards(3,
-				ui.Card{Icon: "book", Title: "Gallery", Href: galleryURL(""), Action: "Open the gallery", Body: "Every component live next to the code that draws it, and five whole example pages."},
+				ui.Card{Icon: "book", Title: "Gallery", Href: galleryURL(""), Action: "Open the gallery", Body: "Every component live next to the code that draws it."},
 				ui.Card{Icon: "playground", Title: "Playground", Href: galleryURL("playground"), Action: "Try it", Body: "Try a component with your own values and copy the code."},
-				ui.Card{Icon: "coins", Title: "BRICK", Href: ui.RealmURL(bricksPath), Action: "Claim BRICK", Body: "A free token whose whole page is built with Bob. Claim some with Adena."},
+				ui.Card{Icon: "browser", Title: "Example pages", Href: galleryURL("examples"), Action: "See the examples", Body: "A token dashboard, a DAO, a bounty board, a status page and the chain's live GovDAO, each built with Bob."},
 			),
 		),
 		ui.Section("The packages", packageCards()),
@@ -54,7 +57,7 @@ func Render(path string) string {
 				ui.Card{Icon: "ai", Title: "For AI assistants", Href: repoURL + "/blob/main/llms.txt", Action: "Open llms.txt", Body: "One file with the guide, the gnoweb rules, a tested example and every function Bob has."},
 			),
 		),
-		ui.Footer("Bob is open source. "+ui.Link("Source on GitHub", repoURL)+" · "+ui.Link("Read this realm's code", ui.RealmURL(pkgPath)+"$source")),
+		ui.Footer("Bob is open source. "+ui.Link("Source on GitHub", repoURL)+" · "+ui.Link("Try it on the onyx-1 testnet", testnetURL)+" · "+ui.Link("Read this realm's code", ui.RealmURL(pkgPath)+"$source")),
 	)
 }
 
@@ -67,7 +70,7 @@ func packageCards() string {
 			Href:   ui.RealmURL(p.path),
 			Action: "Read the code",
 			Body:   ui.Code("import \""+p.path+"\"") + "\n\n" + ui.Text(p.about),
-			Footer: ui.Link("See them in the gallery", galleryURL(p.docs)),
+			Footer: docsLink(p.docs),
 		})
 	}
 	return ui.Cards(2, cards...)
@@ -87,4 +90,37 @@ func newSection() string {
 		items = append(items, item)
 	}
 	return ui.Section("New", ui.List(items...))
+}
+
+func docsLink(section string) string {
+	if section == "" {
+		return ""
+	}
+	return ui.Link("See them in the gallery", galleryURL(section))
+}
+
+// liveSection proves the kit on the page itself: BRICK's numbers, read from
+// its realm as this page renders, and a button that signs a real claim.
+// Before anyone has claimed, it invites the first claim instead of showing
+// zeros.
+func liveSection() string {
+	claim := action.SignButton("Claim 100 BRICK", action.Call{Pkg: bricksPath, Func: "Claim", Gas: 50_000_000})
+	open := ui.Button("Open BRICK", ui.RealmURL(bricksPath), ui.Outline)
+	note := ui.Paragraph("The claim opens in Adena, where you check it and approve. It needs a little GNOT on the same network for the fee.")
+	holders := bricks.Holders()
+	if holders == 0 {
+		return ui.Section("Live on this page",
+			ui.Empty("coins", "Be the first to claim BRICK", "BRICK is a free token whose whole page is built with Bob. This button signs a real claim, and this section then shows its holders and supply, read from the chain each time the page loads.", ui.Buttons(claim, open)),
+			note,
+		)
+	}
+	return ui.Section("Live on this page",
+		ui.Paragraph("These numbers come from the BRICK realm each time this page loads, and the button signs a real call. Both are Bob components."),
+		ui.Stats(
+			ui.Stat{Label: "BRICK holders", Icon: "users", Value: ui.Number(int64(holders))},
+			ui.Stat{Label: "BRICK supply", Icon: "coins", Value: ui.Amount(bricks.TotalSupply(), bricks.Decimals)},
+		),
+		ui.Buttons(claim, open),
+		note,
+	)
 }

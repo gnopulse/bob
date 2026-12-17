@@ -22,6 +22,7 @@ const (
 	galleryPath = "gno.land/r/bob/gallery/v1"
 	bricksPath  = "gno.land/r/bob/bricks/v1"
 	repoURL     = "https://github.com/gnopulse/bob"
+	testnetURL  = "https://onyx.testnets.gno.land/r/nym-bobkit001/gallery/v1"
 
 	maxLinks    = 20
 	maxTitleLen = 60
